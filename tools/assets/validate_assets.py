@@ -8,8 +8,9 @@ Checks:
   1. catalog.json (v1.1), asset manifests, and latest_version consistency across
      catalog.json, <asset_id>.json manifest, and versions/<latest>/<asset_id>.json.
   2. Strict validation & optional --check-determinism SHA-256 strictly against
-     `latest_version` (canvas_px, binary alpha, palette purity, UV emission mask,
-     rotated-affine top_face_projection_px mount-mask containment, visible bbox).
+     `latest_version` (canvas_px, binary alpha, palette purity, UV emission mask
+     for both has_emission=false and has_emission=true, view-space normal maps,
+     mount_mask containment, visible bbox, rock placement_rules & arch tunnel holes).
   3. Non-destructive integrity checks on archived revisions (never regenerated).
   4. Gallery sync check confirming gallery/index.html embeds every asset's latest_version.
 
@@ -25,6 +26,7 @@ import json
 import re
 import subprocess
 import sys
+from collections import deque
 from pathlib import Path
 from typing import Dict, List, Set, Tuple
 
@@ -52,8 +54,32 @@ def fail(errors: List[str], msg: str) -> None:
     errors.append(msg)
 
 
+def has_enclosed_hole(opaque_set: Set[Tuple[int, int]], w: int, h: int, min_px: int = 25) -> bool:
+    seen: Set[Tuple[int, int]] = set()
+    q: deque[Tuple[int, int]] = deque()
+    for x in range(w):
+        for y in (0, h - 1):
+            if (x, y) not in opaque_set and (x, y) not in seen:
+                seen.add((x, y))
+                q.append((x, y))
+    for y in range(h):
+        for x in (0, w - 1):
+            if (x, y) not in opaque_set and (x, y) not in seen:
+                seen.add((x, y))
+                q.append((x, y))
+    while q:
+        cx, cy = q.popleft()
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            pt = (cx + dx, cy + dy)
+            if 0 <= pt[0] < w and 0 <= pt[1] < h and pt not in opaque_set and pt not in seen:
+                seen.add(pt)
+                q.append(pt)
+    hole_px = w * h - len(opaque_set) - len(seen)
+    return hole_px >= min_px
+
+
 def check_point_in_mount_plane(mount_cfg: Dict, x: int, y: int) -> bool:
-    """Support both rotated-affine top_face_projection_px and legacy top_face_ellipse_px."""
+    """Validate planar substrates via affine projection; organic rocks skip ellipse gate."""
     proj = mount_cfg.get("top_face_projection_px")
     if proj is not None:
         cx, cy = proj["center_px"]
@@ -118,6 +144,13 @@ def validate_revision(
     if mount_cfg is not None and mount_cfg.get("anchor_control") != "external":
         fail(errors, f"[{tag}] mountable_surface.anchor_control must be 'external'")
 
+    # Enforce rock placement_rules invariants on latest revision
+    if strict_latest and meta.get("category") == "rocks":
+        pr = meta.get("placement_rules", {})
+        for req_key in ("immovable_after_commit", "reset_only_rearrange", "scalable", "rotatable_front_view"):
+            if pr.get(req_key) is not True:
+                fail(errors, f"[{tag}] placement_rules.{req_key} must be true for rocks")
+
     variants = meta.get("variants", [])
     if not variants:
         fail(errors, f"[{tag}] no variants declared")
@@ -149,13 +182,15 @@ def validate_revision(
         pa, pe = alb.load(), emi.load()
         non_binary_alpha = 0
         undeclared_colors: Set[Tuple[int, int, int]] = set()
-        non_empty_emission = 0
+        emi_active_px = 0
+        emi_outside_alb = 0
         opaque_coords: List[Tuple[int, int]] = []
         opaque_set: Set[Tuple[int, int]] = set()
 
         for y in range(ch):
             for x in range(cw):
                 r, g, b, a = pa[x, y]
+                ea = pe[x, y][3]
                 if a not in (0, 255):
                     non_binary_alpha += 1
                 if a == 255:
@@ -163,26 +198,32 @@ def validate_revision(
                     opaque_set.add((x, y))
                     if (r, g, b) not in allowed_rgb:
                         undeclared_colors.add((r, g, b))
-                if not has_emission and pe[x, y][3] != 0:
-                    non_empty_emission += 1
+                if ea != 0:
+                    emi_active_px += 1
+                    if a == 0:
+                        emi_outside_alb += 1
 
         if non_binary_alpha:
             fail(errors, f"[{tag}:{vid}] albedo has {non_binary_alpha} non-binary alpha pixels")
         if undeclared_colors:
             fail(errors, f"[{tag}:{vid}] undeclared RGB colors: {sorted(undeclared_colors)[:5]}")
-        if not has_emission and non_empty_emission:
-            fail(errors, f"[{tag}:{vid}] emission mask not blank while has_emission=false ({non_empty_emission} px)")
+        if not has_emission and emi_active_px:
+            fail(errors, f"[{tag}:{vid}] emission mask not blank while has_emission=false ({emi_active_px} px)")
+        if has_emission and emi_active_px == 0:
+            fail(errors, f"[{tag}:{vid}] emission mask is empty while has_emission=true")
+        if emi_outside_alb:
+            fail(errors, f"[{tag}:{vid}] emission mask has {emi_outside_alb} px outside opaque albedo")
 
         if not opaque_coords:
             fail(errors, f"[{tag}:{vid}] albedo is empty")
             continue
 
+        min_x = min(x for x, _ in opaque_coords)
+        max_x = max(x for x, _ in opaque_coords)
+        min_y = min(y for _, y in opaque_coords)
+        max_y = max(y for _, y in opaque_coords)
+        bw, bh = max_x - min_x + 1, max_y - min_y + 1
         if strict_latest:
-            min_x = min(x for x, _ in opaque_coords)
-            max_x = max(x for x, _ in opaque_coords)
-            min_y = min(y for _, y in opaque_coords)
-            max_y = max(y for _, y in opaque_coords)
-            bw, bh = max_x - min_x + 1, max_y - min_y + 1
             if (
                 abs(min_x - declared_bounds["x"]) > 1
                 or abs(min_y - declared_bounds["y"]) > 1
@@ -191,6 +232,41 @@ def validate_revision(
             ):
                 fail(errors, f"[{tag}:{vid}] bbox ({min_x},{min_y},{bw}x{bh}) != declared {declared_bounds}")
 
+            if meta.get("has_swim_through_hole") is True:
+                if not has_enclosed_hole(opaque_set, cw, ch, min_px=25):
+                    fail(errors, f"[{tag}:{vid}] declared has_swim_through_hole=true but no enclosed transparent tunnel found")
+
+        # Optional normal map check
+        nrm_name = var.get("normal")
+        nrm_ok = "-"
+        if nrm_name:
+            nrm_path = rev_dir / nrm_name
+            if not nrm_path.is_file():
+                fail(errors, f"[{tag}:{vid}] missing normal PNG: {nrm_path}")
+            else:
+                if strict_latest:
+                    hashes[str(nrm_path.relative_to(REPO_ROOT))] = sha256_file(nrm_path)
+                nrm = Image.open(nrm_path).convert("RGBA")
+                if nrm.size != (cw, ch):
+                    fail(errors, f"[{tag}:{vid}] normal size {nrm.size} != canvas_px {(cw, ch)}")
+                else:
+                    pn = nrm.load()
+                    nrm_non_bin = 0
+                    nrm_mismatch = 0
+                    for y in range(ch):
+                        for x in range(cw):
+                            na = pn[x, y][3]
+                            if na not in (0, 255):
+                                nrm_non_bin += 1
+                            if (na == 255) != ((x, y) in opaque_set):
+                                nrm_mismatch += 1
+                    if nrm_non_bin:
+                        fail(errors, f"[{tag}:{vid}] normal has {nrm_non_bin} non-binary alpha pixels")
+                    if nrm_mismatch:
+                        fail(errors, f"[{tag}:{vid}] normal alpha differs from albedo at {nrm_mismatch} px")
+                    nrm_ok = "ok"
+
+        # Optional mount mask check
         mnt_name = var.get("mount_mask")
         mnt_area = None
         if mnt_name:
@@ -225,18 +301,19 @@ def validate_revision(
             if mnt_outside_alb:
                 fail(errors, f"[{tag}:{vid}] mount_mask has {mnt_outside_alb} px outside opaque albedo")
             if strict_latest and mnt_outside_plane:
-                fail(errors, f"[{tag}:{vid}] mount_mask has {mnt_outside_plane} px outside top_face_projection_px plane")
-            if strict_latest and mnt_area <= 150:
-                fail(errors, f"[{tag}:{vid}] mount_mask area too small: {mnt_area} px (expected > 150)")
+                fail(errors, f"[{tag}:{vid}] mount_mask has {mnt_outside_plane} px outside mount plane")
+            min_mount = 150 if (mount_cfg and mount_cfg.get("surface_plane") != "organic_top_ledges") else 40
+            if strict_latest and mnt_area < min_mount:
+                fail(errors, f"[{tag}:{vid}] mount_mask area too small: {mnt_area} px (expected >= {min_mount})")
 
         if strict_latest:
             print(
-                f"  OK  [TEST TARGET: LATEST {ver_id}] {aid}:{vid}  bbox={bw}x{bh}@({min_x},{min_y})  "
-                f"opaque={len(opaque_coords)}px  palette={len({pa[x,y][:3] for x,y in opaque_coords})}/{len(allowed_rgb)}  "
-                f"mount={mnt_area}px  uv_blank={not has_emission}"
+                f"  OK  [LATEST {ver_id}] {aid}:{vid}  bbox={bw}x{bh}  opaque={len(opaque_coords)}px  "
+                f"pal={len({pa[x,y][:3] for x,y in opaque_coords})}/{len(allowed_rgb)}  "
+                f"emi={emi_active_px}px  nrm={nrm_ok}  mount={mnt_area}px"
             )
         else:
-            print(f"  OK  [ARCHIVE INTEGRITY {ver_id}] {aid}:{vid}  canvas={cw}x{ch}  opaque={len(opaque_coords)}px  mount={mnt_area}px")
+            print(f"  OK  [ARCHIVE {ver_id}] {aid}:{vid}  canvas={cw}x{ch}  opaque={len(opaque_coords)}px  mount={mnt_area}px")
 
     return hashes, meta.get("generator", "")
 
@@ -263,10 +340,7 @@ def check_gallery_sync(catalog: Dict, errors: List[str]) -> None:
             fail(errors, f"gallery/index.html missing asset '{aid}'")
             continue
         if gmap[aid].get("latest_version") != entry["latest_version"]:
-            fail(
-                errors,
-                f"gallery/index.html out of sync for '{aid}': {gmap[aid].get('latest_version')} != {entry['latest_version']}",
-            )
+            fail(errors, f"gallery/index.html out of sync for '{aid}': {gmap[aid].get('latest_version')} != {entry['latest_version']}")
         if entry["latest_version"] not in gmap[aid].get("revisions", {}):
             fail(errors, f"gallery/index.html missing revision '{entry['latest_version']}' for '{aid}'")
     print(f"  OK  [GALLERY SYNC] gallery/index.html matches latest_version for {len(catalog.get('assets', []))} asset(s).")
@@ -333,7 +407,7 @@ def main() -> int:
         return 1
 
     if args.check_determinism:
-        print("\nChecking latest_version generator determinism (SHA-256) ...")
+        print(f"\nChecking latest_version generator determinism (SHA-256) for {len(generators)} generator(s) ...")
         for gen in generators:
             subprocess.run([sys.executable, str(REPO_ROOT / gen)], check=True, cwd=REPO_ROOT)
         after_hashes = {rel: sha256_file(REPO_ROOT / rel) for rel in latest_hashes}

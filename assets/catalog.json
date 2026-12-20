@@ -20,12 +20,18 @@
       "display_name": "Coral Frag Disc (5 cm, Weathered)",
       "display_name_zh": "幼年珊瑚培育圆饼基质（5cm 磨损灰白）",
       "latest_version": "r2",
-      "versions": ["r1", "r2"],
+      "versions": [
+        "r1",
+        "r2"
+      ],
       "manifest": "assets/substrates/frag_disc_5cm/frag_disc_5cm.json",
       "latest_metadata": "assets/substrates/frag_disc_5cm/versions/r2/frag_disc_5cm.json",
       "readme": "assets/substrates/frag_disc_5cm/README.md",
       "preview_sheet": "assets/substrates/frag_disc_5cm/versions/r2/preview_sheet.png",
-      "canvas_px": [48, 48],
+      "canvas_px": [
+        48,
+        48
+      ],
       "physical_cm": {
         "diameter_cm": 5.0,
         "thickness_cm": 2.0
@@ -40,18 +46,498 @@
           "status": "archived",
           "metadata": "assets/substrates/frag_disc_5cm/versions/r1/frag_disc_5cm.json",
           "preview_sheet": "assets/substrates/frag_disc_5cm/versions/r1/preview_sheet.png",
-          "canvas_px": [48, 40],
-          "orientation_world": {"tilt_left_deg": 0.0, "tilt_forward_deg": 0.0}
+          "canvas_px": [
+            48,
+            40
+          ],
+          "orientation_world": {
+            "tilt_left_deg": 0.0,
+            "tilt_forward_deg": 0.0
+          }
         },
         {
           "version": "r2",
           "status": "latest",
           "metadata": "assets/substrates/frag_disc_5cm/versions/r2/frag_disc_5cm.json",
           "preview_sheet": "assets/substrates/frag_disc_5cm/versions/r2/preview_sheet.png",
-          "canvas_px": [48, 48],
-          "orientation_world": {"tilt_left_deg": 15.0, "tilt_forward_deg": 30.0}
+          "canvas_px": [
+            48,
+            48
+          ],
+          "orientation_world": {
+            "tilt_left_deg": 15.0,
+            "tilt_forward_deg": 30.0
+          }
         }
       ]
+    },
+    {
+      "asset_id": "rock_boulder_01",
+      "category": "rocks",
+      "rock_role": "foundation",
+      "display_name": "Porous Karst Base Boulder",
+      "display_name_zh": "多孔块状主基石",
+      "latest_version": "r1",
+      "versions": [
+        "r1"
+      ],
+      "manifest": "assets/rocks/rock_boulder_01/rock_boulder_01.json",
+      "latest_metadata": "assets/rocks/rock_boulder_01/versions/r1/rock_boulder_01.json",
+      "readme": "assets/rocks/rock_boulder_01/README.md",
+      "preview_sheet": "assets/rocks/rock_boulder_01/versions/r1/preview_sheet.png",
+      "canvas_px": [
+        120,
+        88
+      ],
+      "physical_cm": {
+        "width_cm": 14.0,
+        "height_cm": 9.5
+      },
+      "variants_count": 1,
+      "dual_layer_uv": true,
+      "has_emission": true,
+      "has_normal_map": true,
+      "has_swim_through_hole": false,
+      "mountable_surface_control": "external",
+      "placement_rules": {
+        "immovable_after_commit": true,
+        "reset_only_rearrange": true,
+        "scalable": true,
+        "scale_range": [
+          0.6,
+          1.6
+        ],
+        "rotatable_front_view": true
+      }
+    },
+    {
+      "asset_id": "rock_boulder_02",
+      "category": "rocks",
+      "rock_role": "foundation",
+      "display_name": "Stepped Terrace Live Rock",
+      "display_name_zh": "阶梯岩块活石",
+      "latest_version": "r1",
+      "versions": [
+        "r1"
+      ],
+      "manifest": "assets/rocks/rock_boulder_02/rock_boulder_02.json",
+      "latest_metadata": "assets/rocks/rock_boulder_02/versions/r1/rock_boulder_02.json",
+      "readme": "assets/rocks/rock_boulder_02/README.md",
+      "preview_sheet": "assets/rocks/rock_boulder_02/versions/r1/preview_sheet.png",
+      "canvas_px": [
+        112,
+        80
+      ],
+      "physical_cm": {
+        "width_cm": 12.5,
+        "height_cm": 9.0
+      },
+      "variants_count": 1,
+      "dual_layer_uv": true,
+      "has_emission": true,
+      "has_normal_map": true,
+      "has_swim_through_hole": false,
+      "mountable_surface_control": "external",
+      "placement_rules": {
+        "immovable_after_commit": true,
+        "reset_only_rearrange": true,
+        "scalable": true,
+        "scale_range": [
+          0.6,
+          1.6
+        ],
+        "rotatable_front_view": true
+      }
+    },
+    {
+      "asset_id": "rock_boulder_03",
+      "category": "rocks",
+      "rock_role": "foundation",
+      "display_name": "Domed Porous Bommie Rock",
+      "display_name_zh": "圆丘多孔礁石",
+      "latest_version": "r1",
+      "versions": [
+        "r1"
+      ],
+      "manifest": "assets/rocks/rock_boulder_03/rock_boulder_03.json",
+      "latest_metadata": "assets/rocks/rock_boulder_03/versions/r1/rock_boulder_03.json",
+      "readme": "assets/rocks/rock_boulder_03/README.md",
+      "preview_sheet": "assets/rocks/rock_boulder_03/versions/r1/preview_sheet.png",
+      "canvas_px": [
+        96,
+        80
+      ],
+      "physical_cm": {
+        "width_cm": 10.5,
+        "height_cm": 8.5
+      },
+      "variants_count": 1,
+      "dual_layer_uv": true,
+      "has_emission": true,
+      "has_normal_map": true,
+      "has_swim_through_hole": false,
+      "mountable_surface_control": "external",
+      "placement_rules": {
+        "immovable_after_commit": true,
+        "reset_only_rearrange": true,
+        "scalable": true,
+        "scale_range": [
+          0.6,
+          1.6
+        ],
+        "rotatable_front_view": true
+      }
+    },
+    {
+      "asset_id": "rock_shelf_01",
+      "category": "rocks",
+      "rock_role": "shelf",
+      "display_name": "Wide Reef Shelf Plate",
+      "display_name_zh": "宽幅平板造景石",
+      "latest_version": "r1",
+      "versions": [
+        "r1"
+      ],
+      "manifest": "assets/rocks/rock_shelf_01/rock_shelf_01.json",
+      "latest_metadata": "assets/rocks/rock_shelf_01/versions/r1/rock_shelf_01.json",
+      "readme": "assets/rocks/rock_shelf_01/README.md",
+      "preview_sheet": "assets/rocks/rock_shelf_01/versions/r1/preview_sheet.png",
+      "canvas_px": [
+        144,
+        64
+      ],
+      "physical_cm": {
+        "width_cm": 17.0,
+        "height_cm": 6.5
+      },
+      "variants_count": 1,
+      "dual_layer_uv": true,
+      "has_emission": true,
+      "has_normal_map": true,
+      "has_swim_through_hole": false,
+      "mountable_surface_control": "external",
+      "placement_rules": {
+        "immovable_after_commit": true,
+        "reset_only_rearrange": true,
+        "scalable": true,
+        "scale_range": [
+          0.6,
+          1.6
+        ],
+        "rotatable_front_view": true
+      }
+    },
+    {
+      "asset_id": "rock_shelf_02",
+      "category": "rocks",
+      "rock_role": "shelf",
+      "display_name": "Cantilevered Overhang Shelf",
+      "display_name_zh": "悬挑层架礁石",
+      "latest_version": "r1",
+      "versions": [
+        "r1"
+      ],
+      "manifest": "assets/rocks/rock_shelf_02/rock_shelf_02.json",
+      "latest_metadata": "assets/rocks/rock_shelf_02/versions/r1/rock_shelf_02.json",
+      "readme": "assets/rocks/rock_shelf_02/README.md",
+      "preview_sheet": "assets/rocks/rock_shelf_02/versions/r1/preview_sheet.png",
+      "canvas_px": [
+        128,
+        72
+      ],
+      "physical_cm": {
+        "width_cm": 14.5,
+        "height_cm": 7.5
+      },
+      "variants_count": 1,
+      "dual_layer_uv": true,
+      "has_emission": true,
+      "has_normal_map": true,
+      "has_swim_through_hole": false,
+      "mountable_surface_control": "external",
+      "placement_rules": {
+        "immovable_after_commit": true,
+        "reset_only_rearrange": true,
+        "scalable": true,
+        "scale_range": [
+          0.6,
+          1.6
+        ],
+        "rotatable_front_view": true
+      }
+    },
+    {
+      "asset_id": "rock_shelf_03",
+      "category": "rocks",
+      "rock_role": "shelf",
+      "display_name": "Double-Tier Reef Ledge",
+      "display_name_zh": "双层阶梯平板石",
+      "latest_version": "r1",
+      "versions": [
+        "r1"
+      ],
+      "manifest": "assets/rocks/rock_shelf_03/rock_shelf_03.json",
+      "latest_metadata": "assets/rocks/rock_shelf_03/versions/r1/rock_shelf_03.json",
+      "readme": "assets/rocks/rock_shelf_03/README.md",
+      "preview_sheet": "assets/rocks/rock_shelf_03/versions/r1/preview_sheet.png",
+      "canvas_px": [
+        120,
+        72
+      ],
+      "physical_cm": {
+        "width_cm": 13.5,
+        "height_cm": 8.0
+      },
+      "variants_count": 1,
+      "dual_layer_uv": true,
+      "has_emission": true,
+      "has_normal_map": true,
+      "has_swim_through_hole": false,
+      "mountable_surface_control": "external",
+      "placement_rules": {
+        "immovable_after_commit": true,
+        "reset_only_rearrange": true,
+        "scalable": true,
+        "scale_range": [
+          0.6,
+          1.6
+        ],
+        "rotatable_front_view": true
+      }
+    },
+    {
+      "asset_id": "rock_arch_01",
+      "category": "rocks",
+      "rock_role": "arch",
+      "display_name": "Natural Reef Arch",
+      "display_name_zh": "海蚀拱门礁石",
+      "latest_version": "r1",
+      "versions": [
+        "r1"
+      ],
+      "manifest": "assets/rocks/rock_arch_01/rock_arch_01.json",
+      "latest_metadata": "assets/rocks/rock_arch_01/versions/r1/rock_arch_01.json",
+      "readme": "assets/rocks/rock_arch_01/README.md",
+      "preview_sheet": "assets/rocks/rock_arch_01/versions/r1/preview_sheet.png",
+      "canvas_px": [
+        152,
+        104
+      ],
+      "physical_cm": {
+        "width_cm": 18.0,
+        "height_cm": 11.5
+      },
+      "variants_count": 1,
+      "dual_layer_uv": true,
+      "has_emission": true,
+      "has_normal_map": true,
+      "has_swim_through_hole": true,
+      "mountable_surface_control": "external",
+      "placement_rules": {
+        "immovable_after_commit": true,
+        "reset_only_rearrange": true,
+        "scalable": true,
+        "scale_range": [
+          0.6,
+          1.6
+        ],
+        "rotatable_front_view": true
+      }
+    },
+    {
+      "asset_id": "rock_arch_02",
+      "category": "rocks",
+      "rock_role": "arch",
+      "display_name": "Slanted Cave Bridge Rock",
+      "display_name_zh": "斜跨洞穴桥石",
+      "latest_version": "r1",
+      "versions": [
+        "r1"
+      ],
+      "manifest": "assets/rocks/rock_arch_02/rock_arch_02.json",
+      "latest_metadata": "assets/rocks/rock_arch_02/versions/r1/rock_arch_02.json",
+      "readme": "assets/rocks/rock_arch_02/README.md",
+      "preview_sheet": "assets/rocks/rock_arch_02/versions/r1/preview_sheet.png",
+      "canvas_px": [
+        136,
+        88
+      ],
+      "physical_cm": {
+        "width_cm": 15.5,
+        "height_cm": 9.5
+      },
+      "variants_count": 1,
+      "dual_layer_uv": true,
+      "has_emission": true,
+      "has_normal_map": true,
+      "has_swim_through_hole": true,
+      "mountable_surface_control": "external",
+      "placement_rules": {
+        "immovable_after_commit": true,
+        "reset_only_rearrange": true,
+        "scalable": true,
+        "scale_range": [
+          0.6,
+          1.6
+        ],
+        "rotatable_front_view": true
+      }
+    },
+    {
+      "asset_id": "rock_spire_01",
+      "category": "rocks",
+      "rock_role": "accent",
+      "display_name": "Vertical Karst Spire",
+      "display_name_zh": "尖峰塔状礁石",
+      "latest_version": "r1",
+      "versions": [
+        "r1"
+      ],
+      "manifest": "assets/rocks/rock_spire_01/rock_spire_01.json",
+      "latest_metadata": "assets/rocks/rock_spire_01/versions/r1/rock_spire_01.json",
+      "readme": "assets/rocks/rock_spire_01/README.md",
+      "preview_sheet": "assets/rocks/rock_spire_01/versions/r1/preview_sheet.png",
+      "canvas_px": [
+        80,
+        128
+      ],
+      "physical_cm": {
+        "width_cm": 8.5,
+        "height_cm": 14.5
+      },
+      "variants_count": 1,
+      "dual_layer_uv": true,
+      "has_emission": true,
+      "has_normal_map": true,
+      "has_swim_through_hole": false,
+      "mountable_surface_control": "external",
+      "placement_rules": {
+        "immovable_after_commit": true,
+        "reset_only_rearrange": true,
+        "scalable": true,
+        "scale_range": [
+          0.6,
+          1.6
+        ],
+        "rotatable_front_view": true
+      }
+    },
+    {
+      "asset_id": "rock_branch_01",
+      "category": "rocks",
+      "rock_role": "accent",
+      "display_name": "Tonga Branch Reef Cluster",
+      "display_name_zh": "汤加鹿角枝状活石",
+      "latest_version": "r1",
+      "versions": [
+        "r1"
+      ],
+      "manifest": "assets/rocks/rock_branch_01/rock_branch_01.json",
+      "latest_metadata": "assets/rocks/rock_branch_01/versions/r1/rock_branch_01.json",
+      "readme": "assets/rocks/rock_branch_01/README.md",
+      "preview_sheet": "assets/rocks/rock_branch_01/versions/r1/preview_sheet.png",
+      "canvas_px": [
+        120,
+        96
+      ],
+      "physical_cm": {
+        "width_cm": 14.0,
+        "height_cm": 10.5
+      },
+      "variants_count": 1,
+      "dual_layer_uv": true,
+      "has_emission": true,
+      "has_normal_map": true,
+      "has_swim_through_hole": false,
+      "mountable_surface_control": "external",
+      "placement_rules": {
+        "immovable_after_commit": true,
+        "reset_only_rearrange": true,
+        "scalable": true,
+        "scale_range": [
+          0.6,
+          1.6
+        ],
+        "rotatable_front_view": true
+      }
+    },
+    {
+      "asset_id": "rock_rubble_01",
+      "category": "rocks",
+      "rock_role": "accent",
+      "display_name": "Porous Reef Rubble (Flat)",
+      "display_name_zh": "多孔碎活石（扁块）",
+      "latest_version": "r1",
+      "versions": [
+        "r1"
+      ],
+      "manifest": "assets/rocks/rock_rubble_01/rock_rubble_01.json",
+      "latest_metadata": "assets/rocks/rock_rubble_01/versions/r1/rock_rubble_01.json",
+      "readme": "assets/rocks/rock_rubble_01/README.md",
+      "preview_sheet": "assets/rocks/rock_rubble_01/versions/r1/preview_sheet.png",
+      "canvas_px": [
+        72,
+        48
+      ],
+      "physical_cm": {
+        "width_cm": 7.5,
+        "height_cm": 5.0
+      },
+      "variants_count": 1,
+      "dual_layer_uv": true,
+      "has_emission": true,
+      "has_normal_map": true,
+      "has_swim_through_hole": false,
+      "mountable_surface_control": "external",
+      "placement_rules": {
+        "immovable_after_commit": true,
+        "reset_only_rearrange": true,
+        "scalable": true,
+        "scale_range": [
+          0.6,
+          1.8
+        ],
+        "rotatable_front_view": true
+      }
+    },
+    {
+      "asset_id": "rock_rubble_02",
+      "category": "rocks",
+      "rock_role": "accent",
+      "display_name": "Angular Reef Rubble (Craggy)",
+      "display_name_zh": "角状碎活石（棱块）",
+      "latest_version": "r1",
+      "versions": [
+        "r1"
+      ],
+      "manifest": "assets/rocks/rock_rubble_02/rock_rubble_02.json",
+      "latest_metadata": "assets/rocks/rock_rubble_02/versions/r1/rock_rubble_02.json",
+      "readme": "assets/rocks/rock_rubble_02/README.md",
+      "preview_sheet": "assets/rocks/rock_rubble_02/versions/r1/preview_sheet.png",
+      "canvas_px": [
+        64,
+        64
+      ],
+      "physical_cm": {
+        "width_cm": 6.5,
+        "height_cm": 6.0
+      },
+      "variants_count": 1,
+      "dual_layer_uv": true,
+      "has_emission": true,
+      "has_normal_map": true,
+      "has_swim_through_hole": false,
+      "mountable_surface_control": "external",
+      "placement_rules": {
+        "immovable_after_commit": true,
+        "reset_only_rearrange": true,
+        "scalable": true,
+        "scale_range": [
+          0.6,
+          1.8
+        ],
+        "rotatable_front_view": true
+      }
     }
   ]
 }

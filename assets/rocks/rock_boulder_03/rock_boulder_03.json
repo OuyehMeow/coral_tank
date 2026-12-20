@@ -1,0 +1,25 @@
+{
+  "schema_version": "1.1",
+  "asset_id": "rock_boulder_03",
+  "display_name": "Domed Porous Bommie Rock",
+  "display_name_zh": "圆丘多孔礁石",
+  "category": "rocks",
+  "rock_role": "foundation",
+  "latest_version": "r1",
+  "latest_metadata": "versions/r1/rock_boulder_03.json",
+  "testing_policy": "All tests MUST run against latest_version.",
+  "versions": [
+    {
+      "version": "r1",
+      "status": "latest",
+      "created_at": "2026-12-20",
+      "label": "圆丘多孔礁石 (10.5×8.5 cm, rotatable + scalable, locked after commit)",
+      "metadata": "versions/r1/rock_boulder_03.json",
+      "preview_sheet": "versions/r1/preview_sheet.png",
+      "canvas_px": [
+        96,
+        80
+      ]
+    }
+  ]
+}

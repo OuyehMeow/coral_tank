@@ -1,0 +1,197 @@
+{
+  "schema_version": "1.1",
+  "asset_id": "rock_shelf_03",
+  "version": "r1",
+  "status": "latest",
+  "created_at": "2026-12-20",
+  "revision_notes": "Initial reusable reef rock archetype (shelf). Scalable, front-view rotatable with dynamic normal-map relighting, permanently locked after tank commit.",
+  "display_name": "Double-Tier Reef Ledge",
+  "display_name_zh": "双层阶梯平板石",
+  "category": "rocks",
+  "rock_role": "shelf",
+  "material": "porous_aragonite_reef_limestone",
+  "condition": "seasoned_with_coralline_algae",
+  "description": "Two fused offset plating limestone ledges with distinct bedding fissures for tiered coral placement.",
+  "has_swim_through_hole": false,
+  "physical": {
+    "width_cm": 13.5,
+    "height_cm": 8.0,
+    "diameter_cm": 13.5,
+    "thickness_cm": 8.0,
+    "shape": "reef_rock_shelf",
+    "pixels_per_cm": 8
+  },
+  "placement_rules": {
+    "placement_phase": "aquascape_setup",
+    "immovable_after_commit": true,
+    "reset_only_rearrange": true,
+    "scalable": true,
+    "scale_range": [
+      0.6,
+      1.6
+    ],
+    "rotatable_front_view": true,
+    "rotation_axis": "camera_view_z_roll",
+    "rotation_range_deg": [
+      -180.0,
+      180.0
+    ],
+    "rotation_pivot": "rotation_pivot_px",
+    "allow_flip_x": true,
+    "dynamic_relight_with_normal_map": true
+  },
+  "projection": {
+    "style": "2.5d_front_elevated_aquarium",
+    "top_ellipse_aspect": 0.45,
+    "camera_elevation_deg": 26.74,
+    "key_light_direction": "top_left",
+    "baked_floor_shadow": false
+  },
+  "sprite": {
+    "canvas_px": [
+      120,
+      72
+    ],
+    "visible_bounds_px": {
+      "x": 8,
+      "y": 14,
+      "w": 104,
+      "h": 48
+    },
+    "resampling": "nearest",
+    "alpha_mode": "binary_0_255"
+  },
+  "pivots": {
+    "rotation_pivot_px": [
+      61.08,
+      37.54
+    ],
+    "base_center_px": [
+      61.08,
+      58.0
+    ],
+    "bottom_edge_px": [
+      69.0,
+      61.0
+    ],
+    "notes": "Rotate and scale around rotation_pivot_px during aquascape setup. Use base_center_px for Y-depth sorting and lock permanently after tank commit."
+  },
+  "mountable_surface": {
+    "anchor_control": "external",
+    "surface_plane": "organic_top_ledges",
+    "rotation_aware_normal_recompute": true,
+    "min_upward_ny_after_rotation": 0.12,
+    "mask_convention": "RGBA #FFFFFF (alpha=255) marks intact upward/front-facing mounting ledges in the unrotated pose. Combine with rotated *_normal.png after front-view rotation."
+  },
+  "uv_fluorescence": {
+    "dual_layer_enabled": true,
+    "has_emission": true,
+    "actinic_albedo_reflectance": 0.48,
+    "default_emission_intensity": 0.45,
+    "notes": "Subtle magenta/plum fluorescence strictly on crustose coralline algae (A1/A2) patches under 420 nm actinic light."
+  },
+  "palette": [
+    {
+      "key": "R0",
+      "hex": "#DCD7C9",
+      "role": "Peak sunlit limestone ridge & pore-lip catchlight"
+    },
+    {
+      "key": "R1",
+      "hex": "#C9C3B4",
+      "role": "Sunlit chalky limestone crest"
+    },
+    {
+      "key": "R2",
+      "hex": "#B5B0A1",
+      "role": "Warm pale reef limestone mid-light"
+    },
+    {
+      "key": "R3",
+      "hex": "#9F9C8E",
+      "role": "Primary weathered marine limestone midtone"
+    },
+    {
+      "key": "R4",
+      "hex": "#89887D",
+      "role": "Seasoned rock mid-shadow"
+    },
+    {
+      "key": "R5",
+      "hex": "#73756E",
+      "role": "Shaded limestone slope"
+    },
+    {
+      "key": "R6",
+      "hex": "#5D615E",
+      "role": "Deep rock shadow, pore bowls & upper-left sel-out"
+    },
+    {
+      "key": "R7",
+      "hex": "#484E4E",
+      "role": "Karst cavities, underside folds & mid sel-out"
+    },
+    {
+      "key": "R8",
+      "hex": "#353C40",
+      "role": "Deep cave crevices, fissures & lower sel-out"
+    },
+    {
+      "key": "R9",
+      "hex": "#242B31",
+      "role": "Deepest occluded pits & bottom-right outline"
+    },
+    {
+      "key": "M1",
+      "hex": "#8D8873",
+      "role": "Warm calcareous ledge mineral tint"
+    },
+    {
+      "key": "M2",
+      "hex": "#6B7364",
+      "role": "Seasoned marine olive-slate crevice patina"
+    },
+    {
+      "key": "M3",
+      "hex": "#525B54",
+      "role": "Deep damp crevice biofilm tone"
+    },
+    {
+      "key": "A1",
+      "hex": "#9C788B",
+      "role": "Sunlit dusty mauve-pink coralline algae (CCA) highlight"
+    },
+    {
+      "key": "A2",
+      "hex": "#7E5D71",
+      "role": "Weathered purple-plum coralline algae (CCA) midtone"
+    },
+    {
+      "key": "A3",
+      "hex": "#5E475B",
+      "role": "Shaded coralline algae (CCA) ridge"
+    }
+  ],
+  "variants": [
+    {
+      "id": "v01",
+      "name": "default_weathered",
+      "description": "Two fused offset plating limestone ledges with distinct bedding fissures for tiered coral placement.",
+      "weight": 1.0,
+      "albedo": "rock_shelf_03_v01.png",
+      "emission": "rock_shelf_03_v01_emission.png",
+      "normal": "rock_shelf_03_v01_normal.png",
+      "mount_mask": "rock_shelf_03_v01_mount_mask.png",
+      "mount_area_px": 1132,
+      "opaque_area_px": 3528,
+      "visible_bounds_px": {
+        "x": 8,
+        "y": 14,
+        "w": 104,
+        "h": 48
+      }
+    }
+  ],
+  "preview_sheet": "preview_sheet.png",
+  "generator": "tools/assets/build_reef_rocks.py"
+}

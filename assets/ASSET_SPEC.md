@@ -68,22 +68,64 @@ Typical defaults:
 - `uv_factor`: `0.0` (noon daylight) to `1.0` (full actinic/night UV mode)
 - `emission_intensity`: global/light-driven multiplier (e.g., `1.0`–`1.6`)
 
+### 4.2 Optional View-Space Normal Map Layer (`<asset_id>_vXX_normal.png`)
+
+Assets that support **front-view rotation** (`rotatable_front_view: true`, such as reef rocks) ship an RGBA view-space normal map with the exact same `canvas_px` and strict binary alpha mask (`0 | 255`) as albedo:
+
+- **Coordinate convention**: `+X` right, `+Y` up, `+Z` toward viewer.
+- **RGB encoding**: `R = round((nx * 0.5 + 0.5) * 255)`, `G = round((ny * 0.5 + 0.5) * 255)`, `B = round((nz * 0.5 + 0.5) * 255)`.
+- **Front-view rotation (`θ` clockwise in screen space, with optional horizontal flip `flip_x`)**:
+  1. If `flip_x`: `nx = -nx`.
+  2. Rotate in view plane:
+     - `nx' =  nx * cos(θ) + ny * sin(θ)`
+     - `ny' = -nx * sin(θ) + ny * cos(θ)`
+     - `nz' =  nz`
+  3. Relight against fixed upper-left tank LED direction `L = normalize(-0.42, 0.50, 0.76)`:
+     - `delta = clamp(dot(N_rot, L), 0.08, 1.0) - clamp(dot(N_orig, L), 0.08, 1.0)`
+     - `relight = clamp(1.0 + 0.62 * delta, 0.55, 1.38)`
+     - Multiply diffuse `albedo_rgb` by `relight` (at `θ = 0°, flip_x = false`, `relight === 1.0` exactly).
+
 ---
 
-## 5. Pivots & Sorting Conventions
+## 5. Pivots, Placement Lifecycle & Sorting Conventions
 
 Metadata declares placement pivots in sprite-local pixel coordinates (origin `(0, 0)` at top-left):
 
 - **`base_center_px`**: Center of the object's bottom contact ellipse (`[x, y]`). Use for **2.5D rack/grid snapping**, physical collision centering, and **Y-depth sorting** against other objects and corals.
 - **`top_center_px`** *(optional, recommended on tilted 3D assets)*: Center of the object's top mountable plane (`[x, y]`).
 - **`bottom_edge_px`**: Center of the lowest visible foreground rim (`[x, y]`). Use only when aligning against a flat front shelf line or ruler baseline.
+- **`rotation_pivot_px`** *(optional, required on front-rotatable rocks)*: Silhouette center of mass (`[x, y]`) used as the pivot for front-view rotation and scaling during aquascape setup.
 - **`z_axis_screen_dir`** *(optional, tilted assets)*: Unit 2D screen vector of the object's local `+Z` axis for visual debug overlays and upward coral growth biasing.
+
+### 5.1 Static Hardscape `placement_rules` Schema
+
+Assets placed once during tank setup (such as reef rocks) declare `placement_rules`:
+
+```json
+"placement_rules": {
+  "placement_phase": "aquascape_setup",
+  "immovable_after_commit": true,
+  "reset_only_rearrange": true,
+  "scalable": true,
+  "scale_range": [0.6, 1.6],
+  "rotatable_front_view": true,
+  "rotation_axis": "camera_view_z_roll",
+  "rotation_range_deg": [-180.0, 180.0],
+  "rotation_pivot": "rotation_pivot_px",
+  "allow_flip_x": true,
+  "dynamic_relight_with_normal_map": true
+}
+```
+
+Once the player commits the aquascape and starts cycling the tank, rocks with `immovable_after_commit: true` **cannot** be moved, rescaled, or rotated except by resetting the tank (`reset_only_rearrange: true`).
 
 ---
 
 ## 6. External Mountable Surface Protocol
 
-Substrates and rocks that host corals do **not** force a single fixed planting coordinate. Instead, metadata declares a `mountable_surface` object with `"anchor_control": "external"` and a unified 2D affine projection (`top_face_projection_px`) that handles **both upright and arbitrarily 3D-tilted surfaces identically**:
+Substrates and rocks that host corals do **not** force a single fixed planting coordinate. Metadata declares `mountable_surface` with `"anchor_control": "external"`:
+
+- **Planar substrates** (e.g., `frag_disc_5cm`) expose a unified 2D affine projection (`top_face_projection_px`) handling both upright and 3D-tilted discs identically:
 
 ```json
 "mountable_surface": {
@@ -104,9 +146,9 @@ Substrates and rocks that host corals do **not** force a single fixed planting c
 }
 ```
 
-Normalized surface coordinates `(u, v)` obey `u^2 + v^2 <= 1.0` over the full disc top face (and `<= safe_scale^2` inside the bevel-inset safe region). Inverse mapping (pixel → `(u, v)`) solves the 2×2 linear system `[u_axis_px, v_axis_px] · [u, v]^T = [x - cx, y - cy]^T`.
+- **Organic hardscape** (e.g., `assets/rocks/`) declares `"surface_plane": "organic_top_ledges"` and `"rotation_aware_normal_recompute": true`. Because rocks may be front-rotated before tank lock, runtime coral placement validates candidate spots by combining `mount_mask` (or opaque non-edge rock pixels) with the **rotated** normal map (`ny_rot > 0.12` and `nz_rot > 0.25`) so corals mount only on upward-facing ledges in the committed pose.
 
-Each variant provides `<asset_id>_vXX_mount_mask.png` matching its exact silhouette and damage (chips, notches, cracks), allowing fragging, placement, colony growth, and encrustation systems to validate or clamp any externally supplied `(u, v)` coordinate directly against `mount_mask.alpha === 255`.
+Each variant provides `<asset_id>_vXX_mount_mask.png` matching its exact silhouette and unrotated default surface geometry.
 
 ---
 

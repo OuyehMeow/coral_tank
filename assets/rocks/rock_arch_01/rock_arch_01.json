@@ -1,0 +1,25 @@
+{
+  "schema_version": "1.1",
+  "asset_id": "rock_arch_01",
+  "display_name": "Natural Reef Arch",
+  "display_name_zh": "海蚀拱门礁石",
+  "category": "rocks",
+  "rock_role": "arch",
+  "latest_version": "r1",
+  "latest_metadata": "versions/r1/rock_arch_01.json",
+  "testing_policy": "All tests MUST run against latest_version.",
+  "versions": [
+    {
+      "version": "r1",
+      "status": "latest",
+      "created_at": "2026-12-20",
+      "label": "海蚀拱门礁石 (18.0×11.5 cm, rotatable + scalable, locked after commit)",
+      "metadata": "versions/r1/rock_arch_01.json",
+      "preview_sheet": "versions/r1/preview_sheet.png",
+      "canvas_px": [
+        152,
+        104
+      ]
+    }
+  ]
+}
