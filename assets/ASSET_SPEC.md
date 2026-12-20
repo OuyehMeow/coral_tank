@@ -1,6 +1,6 @@
-# `coral_tank` Asset Specification (`v1.0`)
+# `coral_tank` Asset Specification (`v1.1`)
 
-This document defines the canonical technical and artistic contract for all pixel-art assets in `OuyehMeow/coral_tank`. Every asset generator, engine loader, shader, and reviewing agent must follow these rules so substrates, corals, rockwork, equipment, and critters align seamlessly in physical scale, perspective, lighting, and UV biofluorescence.
+This document defines the canonical technical, artistic, and versioning contract for all pixel-art assets in `OuyehMeow/coral_tank`. Every asset generator, engine loader, shader, browser gallery, and reviewing agent must follow these rules so substrates, corals, rockwork, equipment, and critters align seamlessly in physical scale, perspective, lighting, UV biofluorescence, and revision lifecycle.
 
 ---
 
@@ -18,11 +18,9 @@ World dimensions are authored in centimeters (`diameter_cm`, `width_cm`, `depth_
 
 ## 2. 2.5D Aquarium Projection & Lighting
 
-- **View**: Front-elevated aquarium perspective looking slightly downward so both top surfaces (where corals mount and encrust) and front vertical thickness remain readable.
-- **Top ellipse aspect ratio** (`top_ellipse_aspect`): `0.45` (`ry / rx = 0.45`).
-- **Derived camera elevation**: `asin(0.45) ≈ 26.74°`.
-- **Vertical wall foreshortening**: `cos(26.74°) ≈ 0.893` (e.g., a `2.0 cm` thick object renders `2.0 × 8 × 0.893 ≈ 14.3 px`, rounded to `14 px` vertical cylinder wall).
-- **Key light direction**: Upper-left (`≈ 10:30` clock direction), front-biased.
+- **Camera view**: Front-elevated aquarium perspective (`camera_elevation_deg = 26.74°`, `top_ellipse_aspect = 0.45`, vertical wall foreshortening `cos(26.74°) ≈ 0.893`).
+- **World-space tilted assets**: Objects pitched/rolled in world space (e.g., a frag disc tilted `15°` left and `30°` forward on reef rock) are ray-cast or projected through this **same `26.74°` tank camera** so perspective stays physically consistent across the entire reef.
+- **Key light direction**: Upper-left (`≈ 10:30` clock direction), front-biased in camera space.
   - Upper-left rims and top-left faces receive the warmest/brightest light ramp values.
   - Front bevel lips catch a crisp `1–2 px` edge highlight.
   - Right and lower surfaces shift smoothly toward cooler, darker shadows.
@@ -74,42 +72,47 @@ Typical defaults:
 
 ## 5. Pivots & Sorting Conventions
 
-Metadata declares two distinct placement pivots in sprite-local pixel coordinates (origin `(0, 0)` at top-left, pixel centers at `(i + 0.5, j + 0.5)` or half-integer centers for even dimensions):
+Metadata declares placement pivots in sprite-local pixel coordinates (origin `(0, 0)` at top-left):
 
 - **`base_center_px`**: Center of the object's bottom contact ellipse (`[x, y]`). Use for **2.5D rack/grid snapping**, physical collision centering, and **Y-depth sorting** against other objects and corals.
+- **`top_center_px`** *(optional, recommended on tilted 3D assets)*: Center of the object's top mountable plane (`[x, y]`).
 - **`bottom_edge_px`**: Center of the lowest visible foreground rim (`[x, y]`). Use only when aligning against a flat front shelf line or ruler baseline.
+- **`z_axis_screen_dir`** *(optional, tilted assets)*: Unit 2D screen vector of the object's local `+Z` axis for visual debug overlays and upward coral growth biasing.
 
 ---
 
 ## 6. External Mountable Surface Protocol
 
-Substrates and rocks that host corals do **not** force a single fixed planting coordinate. Instead, metadata declares a `mountable_surface` object with `"anchor_control": "external"`:
+Substrates and rocks that host corals do **not** force a single fixed planting coordinate. Instead, metadata declares a `mountable_surface` object with `"anchor_control": "external"` and a unified 2D affine projection (`top_face_projection_px`) that handles **both upright and arbitrarily 3D-tilted surfaces identically**:
 
 ```json
 "mountable_surface": {
   "anchor_control": "external",
   "surface_plane": "top_ellipse",
-  "normal_world": [0.0, 0.0, 1.0],
-  "top_face_ellipse_px": { "cx": 23.5, "cy": 12.0, "rx": 19.5, "ry": 8.8 },
-  "safe_mount_ellipse_px": { "cx": 23.5, "cy": 12.0, "rx": 15.5, "ry": 6.6 },
-  "uv_mapping": {
-    "domain": "u^2 + v^2 <= 1.0 (normalized inside safe_mount_ellipse_px; u right, v down)",
-    "formula_px": "x = cx + u * rx; y = cy + v * ry",
-    "formula_cm": "x = cx + dx_cm * pixels_per_cm; y = cy + dy_cm * pixels_per_cm * top_ellipse_aspect"
+  "normal_world": [-0.22414, 0.5, 0.83652],
+  "top_face_projection_px": {
+    "center_px": [22.15, 19.32],
+    "u_axis_px": [18.84, -5.05],
+    "v_axis_px": [2.52, -13.18],
+    "radius_px": 19.5,
+    "safe_radius_px": 15.5,
+    "safe_scale": 0.7949,
+    "formula_px": "x = cx + u * u_axis_px[0] + v * v_axis_px[0]; y = cy + u * u_axis_px[1] + v * v_axis_px[1]"
   },
-  "suggested_default_px": [23.5, 12.0],
-  "mask_convention": "RGBA #FFFFFF (alpha=255) marks intact mountable pixels; alpha=0 marks excluded bevel, rim chip, side wall, or empty space."
+  "suggested_default_px": [22.15, 19.32],
+  "mask_convention": "RGBA #FFFFFF (alpha=255) marks intact bevel-inset mountable pixels; alpha=0 marks excluded bevel, rim chip, hairline crack, side wall, or empty space."
 }
 ```
 
-Each variant provides `<asset_id>_vXX_mount_mask.png` matching its exact silhouette and damage (chips, notches, cracks), allowing fragging, placement, colony growth, and encrustation systems to:
-1. Choose single or multi-frag positions externally via `(u, v)` or `(dx_cm, dy_cm)`.
-2. Check whether target pixel `(floor(x), floor(y))` has `mount_mask.alpha == 255`.
-3. Clamp or nearest-search inside `mount_mask` if a requested coordinate falls on a chipped edge.
+Normalized surface coordinates `(u, v)` obey `u^2 + v^2 <= 1.0` over the full disc top face (and `<= safe_scale^2` inside the bevel-inset safe region). Inverse mapping (pixel → `(u, v)`) solves the 2×2 linear system `[u_axis_px, v_axis_px] · [u, v]^T = [x - cx, y - cy]^T`.
+
+Each variant provides `<asset_id>_vXX_mount_mask.png` matching its exact silhouette and damage (chips, notches, cracks), allowing fragging, placement, colony growth, and encrustation systems to validate or clamp any externally supplied `(u, v)` coordinate directly against `mount_mask.alpha === 255`.
 
 ---
 
-## 7. Standard Asset Directory & Registry Schema
+## 7. Asset Versioning & Latest-Version Testing Rule（所有测试均使用最新版本进行）
+
+Asset **revisions** use sequential identifiers (`r1`, `r2`, `r3`, ...) cleanly separated from intra-revision **variants** (`v01`, `v02`, `v03`).
 
 ```text
 assets/
@@ -118,30 +121,57 @@ assets/
   catalog.json
   <category>/<asset_id>/
     README.md
-    <asset_id>.json
-    <asset_id>_v01.png
-    <asset_id>_v01_emission.png
-    <asset_id>_v01_mount_mask.png    # optional, required when mountable_surface is declared
-    preview_sheet.png
+    <asset_id>.json                  # Manifest pointing to latest_version & all versions
+    versions/
+      r1/                            # Archived immutable revision
+        <asset_id>.json
+        <asset_id>_v01.png
+        <asset_id>_v01_emission.png
+        <asset_id>_v01_mount_mask.png
+        preview_sheet.png
+      r2/                            # Latest revision (status: "latest")
+        ...
 ```
 
-### `assets/catalog.json`
+### Mandatory Rules
 
-Top-level registry tracking `schema_version`, `pixels_per_cm`, `projection`, and an `assets` array where each entry links to its metadata JSON, README, and preview sheet.
+1. **Preserve history**: Adding an angle tweak, material polish, or structural upgrade creates a new `versions/r<N>/` directory rather than overwriting prior revisions unless explicitly requested.
+2. **所有测试均使用最新版本进行（All tests MUST use `latest_version`）**:
+   - Every automated asset check, simulation test, shader/UV test, visual verification, and default runtime loader **MUST** resolve assets via `assets/catalog.json` → `latest_version` / `latest_metadata`.
+   - Never hardcode an archived revision path (e.g., `versions/r1/...`) in tests or default loaders.
+   - Archived revisions only undergo non-destructive integrity checks (files exist, valid JSON, valid dimensions/alpha/palette) and are **never** re-targeted by determinism regeneration.
+3. **Manifest consistency**: For every asset, `catalog.json.assets[].latest_version`, the asset manifest's `latest_version`, and the active revision JSON's `version` + `status == "latest"` must all match.
 
-### Validation
+---
 
-Run the automated suite after creating or updating any asset:
+## 8. Browser Asset Showcase (`gallery/index.html`)
+
+The repository ships a self-contained, zero-CDN offline interactive browser showcase at `gallery/index.html` generated deterministically from `assets/catalog.json`:
 
 ```bash
-python3 tools/assets/validate_assets.py
+python3 tools/assets/build_gallery.py
+```
+
+Capabilities:
+- Category filtering, search, and `LATEST` revision badges.
+- Crisp nearest-neighbor canvas inspection (`1×`–`8×`), variant selector (`v01`/`v02`/`v03`/`All 3`), and **revision comparison mode** (`r1` vs `r2`).
+- Live Daylight ↔ Actinic/UV `420 nm` shader slider implementing Section 4's exact compositing formula.
+- Backdrop switching (dark reef water, actinic night, aragonite sand, alpha checkerboard) and `mount_mask` / pivot / Z-axis / pixel-grid overlays.
+- Interactive external coral mount-anchor tester inverting `top_face_projection_px` to display `(u, v)`, `(dx_cm, dy_cm)`, and real-time `mount_mask` validity.
+
+---
+
+## 9. Validation
+
+Run after creating or updating any asset revision or regenerating the gallery:
+
+```bash
+python3 tools/assets/build_gallery.py
+python3 tools/assets/validate_assets.py --check-determinism
 ```
 
 Checks enforced:
-- Valid JSON schemas & required files present.
-- Image dimensions match declared `sprite.canvas_px`.
-- Strict binary alpha (`0` or `255`) on albedo and mount masks.
-- Strict palette purity (zero undeclared RGB values in opaque albedo pixels).
-- Empty emission mask compliance when `has_emission == false`.
-- Mount mask containment (every mount pixel is opaque in albedo and inside `top_face_ellipse_px`, with non-trivial area).
-- Opaque bounding boxes align with declared `visible_bounds_px`.
+- Catalog v1.1 schema, manifest consistency, and `latest_version` alignment across all metadata files.
+- Full strict validation (`canvas_px`, binary alpha, palette purity, UV emission compliance, affine `top_face_projection_px` mount-mask containment, visible bbox, and SHA-256 determinism) strictly targeting **`latest_version`**.
+- Non-destructive integrity checks on archived revisions.
+- Gallery sync verification confirming `gallery/index.html` embeds every asset's `latest_version`.

@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>coral_tank — Asset Showcase Library</title>
+<style>
+  :root {
+    --bg: #0c1218;
+    --card: #121a23;
+    --card-2: #17212c;
+    --border: #253342;
+    --text: #e6edf3;
+    --muted: #93a6b8;
+    --accent: #38bdf8;
+    --accent-bg: rgba(56, 189, 248, 0.14);
+    --ok: #34d399;
+    --ok-bg: rgba(52, 211, 153, 0.14);
+    --warn: #fbbf24;
+    --warn-bg: rgba(251, 191, 36, 0.14);
+    --err: #f87171;
+    --err-bg: rgba(248, 113, 113, 0.14);
+    --code-bg: #090e14;
+  }
+  body.light {
+    --bg: #f4f6f8;
+    --card: #ffffff;
+    --card-2: #eef2f6;
+    --border: #d0d8e2;
+    --text: #16202a;
+    --muted: #526375;
+    --accent: #0284c7;
+    --accent-bg: rgba(2, 132, 199, 0.10);
+    --ok: #059669;
+    --ok-bg: rgba(5, 150, 105, 0.10);
+    --warn: #b45309;
+    --warn-bg: rgba(180, 83, 9, 0.12);
+    --err: #dc2626;
+    --err-bg: rgba(220, 38, 38, 0.10);
+    --code-bg: #eef2f6;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .wrap { max-width: 1360px; margin: 0 auto; padding: 16px; }
+  .topbar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--border); margin-bottom: 16px;
+  }
+  .brand h1 { margin: 0; font-size: 19px; letter-spacing: -0.01em; }
+  .brand p { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
+  .badges { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 9px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    border: 1px solid var(--border); background: var(--card); color: var(--muted);
+  }
+  .pill.rule { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
+  .pill.latest { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
+  .pill.arch { background: var(--warn-bg); border-color: var(--warn); color: var(--warn); }
+  .layout { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px; min-width: 0;
+  }
+  .search {
+    width: 100%; padding: 7px 10px; border-radius: 7px; border: 1px solid var(--border);
+    background: var(--card-2); color: var(--text); font-size: 12px; margin-bottom: 10px;
+  }
+  .cats { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .btn {
+    cursor: pointer; border: 1px solid var(--border); background: var(--card-2); color: var(--text);
+    padding: 5px 10px; border-radius: 7px; font-size: 12px; font-weight: 500;
+    transition: background .12s, border-color .12s;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn.active { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .btn.ok-active { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); font-weight: 600; }
+  .asset-item {
+    display: flex; gap: 10px; align-items: center; padding: 9px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--card-2); cursor: pointer; margin-bottom: 8px;
+  }
+  .asset-item.selected { border-color: var(--accent); background: var(--accent-bg); }
+  .asset-thumb {
+    width: 56px; height: 56px; flex: 0 0 56px; border-radius: 6px;
+    background: #0e1e2e; border: 1px solid var(--border); image-rendering: pixelated;
+  }
+  .controls { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+  .ctrl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .ctrl-label { font-size: 12px; color: var(--muted); font-weight: 600; min-width: 72px; }
+  .stage-grid { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; align-items: start; }
+  .stage-box {
+    border: 1px solid var(--border); border-radius: 8px; padding: 10px;
+    background: var(--card-2); display: flex; flex-direction: column; align-items: center; gap: 6px;
+    max-width: 100%; overflow-x: auto;
+  }
+  .stage-cap { font-size: 12px; color: var(--muted); font-weight: 600; display: flex; gap: 8px; align-items: center; }
+  canvas.pix { image-rendering: pixelated; border-radius: 6px; border: 1px solid var(--border); cursor: crosshair; display: block; }
+  .readout {
+    display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center;
+    padding: 9px 12px; border-radius: 8px; background: var(--card-2); border: 1px solid var(--border);
+    font-size: 12px; margin-top: 12px;
+  }
+  .valid-badge { padding: 2px 8px; border-radius: 999px; font-weight: 700; font-size: 12px; }
+  .valid-ok { background: var(--ok-bg); color: var(--ok); border: 1px solid var(--ok); }
+  .valid-bad { background: var(--err-bg); color: var(--err); border: 1px solid var(--err); }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 12px; }
+  .spec-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+  .kv { padding: 8px 10px; border-radius: 7px; background: var(--card-2); border: 1px solid var(--border); }
+  .kv .k { font-size: 12px; color: var(--muted); }
+  .kv .v { font-size: 12px; font-weight: 600; margin-top: 2px; word-break: break-word; }
+  .pal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .swatch {
+    border: 1px solid var(--border); border-radius: 8px; overflow: hidden; cursor: pointer;
+    background: var(--card-2);
+  }
+  .swatch-color { height: 34px; display: flex; align-items: center; padding: 0 8px; font-weight: 700; font-size: 12px; }
+  .swatch-meta { padding: 6px 8px; font-size: 12px; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; }
+  pre {
+    margin: 8px 0 0; padding: 12px; border-radius: 8px; background: var(--code-bg);
+    border: 1px solid var(--border); overflow-x: auto; font-size: 12px; max-height: 360px;
+  }
+  .toast {
+    position: fixed; bottom: 16px; right: 16px; padding: 8px 14px; border-radius: 8px;
+    background: var(--ok-bg); border: 1px solid var(--ok); color: var(--ok);
+    font-weight: 600; font-size: 12px; display: none;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand">
+      <h1>coral_tank — Asset Showcase Library</h1>
+      <p>Self-contained offline pixel-art inspector · 8 px/cm · 2.5D tank camera (26.74°) · Dual-layer UV &amp; External Mount Surface</p>
+    </div>
+    <div class="badges">
+      <span class="pill rule">测试规则：所有测试均使用最新版本 (latest_version)</span>
+      <span class="pill" id="statSummary">0 assets</span>
+      <button class="btn" id="themeToggle" type="button">Light / Dark</button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <aside class="card">
+      <input class="search" id="searchInput" type="search" placeholder="Search asset id or name…" />
+      <div class="cats" id="catTabs"></div>
+      <div id="assetList"></div>
+    </aside>
+
+    <main style="display:flex;flex-direction:column;gap:14px;min-width:0;">
+      <section class="card">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:start;gap:10px;margin-bottom:12px;">
+          <div>
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+              <h2 id="assetTitle" style="margin:0;font-size:17px;"></h2>
+              <span id="activeVerBadge" class="pill latest mono"></span>
+            </div>
+            <div id="assetSubtitle" style="font-size:12px;color:var(--muted);margin-top:2px;"></div>
+          </div>
+          <div class="ctrl-row" id="versionBtns"></div>
+        </div>
+
+        <div class="controls">
+          <div class="ctrl-row">
+            <span class="ctrl-label">Variant</span>
+            <div id="variantBtns" class="ctrl-row"></div>
+            <span class="ctrl-label" style="margin-left:10px;">Zoom</span>
+            <div id="zoomBtns" class="ctrl-row"></div>
+          </div>
+          <div class="ctrl-row">
+            <span class="ctrl-label">Backdrop</span>
+            <div id="bgBtns" class="ctrl-row"></div>
+            <span class="ctrl-label" style="margin-left:10px;">Overlays</span>
+            <div id="overlayBtns" class="ctrl-row"></div>
+          </div>
+          <div class="ctrl-row">
+            <span class="ctrl-label">Actinic UV</span>
+            <input id="uvSlider" type="range" min="0" max="100" value="0" style="width:180px;accent-color:var(--accent);" />
+            <span id="uvReadout" class="mono" style="min-width:44px;">0%</span>
+            <button class="btn" type="button" data-uv="0">Daylight 0%</button>
+            <button class="btn" type="button" data-uv="40">Reef Mix 40%</button>
+            <button class="btn" type="button" data-uv="100">Actinic UV 100%</button>
+          </div>
+        </div>
+
+        <div id="stageGrid" class="stage-grid"></div>
+
+        <div id="mountReadout" class="readout mono">
+          <span>Click or hover any sprite to test external coral mount anchor against <strong id="rdMaskName">mount_mask</strong>.</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="tabs" id="detailTabs"></div>
+        <div id="detailPanel"></div>
+      </section>
+    </main>
+  </div>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+const GALLERY_DATA = /*__GALLERY_DATA_START__*/{"schema_version":"1.1","project":"coral_tank","pixels_per_cm":8,"testing_policy":"所有测试均使用最新版本进行 (All tests MUST resolve and run against latest_version).","projection":{"style":"2.5d_front_elevated_aquarium","top_ellipse_aspect":0.45,"camera_elevation_deg":26.74,"wall_foreshortening":0.893,"key_light_direction":"top_left"},"assets":[{"asset_id":"frag_disc_5cm","category":"substrates","display_name":"Coral Frag Disc (5 cm, Weathered)","display_name_zh":"幼年珊瑚培育圆饼基质（5cm 磨损灰白）","latest_version":"r2","versions":["r1","r2"],"manifest_path":"assets/substrates/frag_disc_5cm/frag_disc_5cm.json","readme_path":"assets/substrates/frag_disc_5cm/README.md","manifest":{"schema_version":"1.1","asset_id":"frag_disc_5cm","display_name":"Coral Frag Disc (5 cm, Weathered)","display_name_zh":"幼年珊瑚培育圆饼基质（5cm 磨损灰白）","category":"substrates","latest_version":"r2","latest_metadata":"versions/r2/frag_disc_5cm.json","testing_policy":"All tests MUST run against latest_version.","versions":[{"version":"r1","status":"archived","created_at":"2026-12-20","label":"Upright 2.5D baseline (0°L, 0°F world)","metadata":"versions/r1/frag_disc_5cm.json","preview_sheet":"versions/r1/preview_sheet.png","canvas_px":[48,40],"orientation_world":{"tilt_left_deg":0.0,"tilt_forward_deg":0.0}},{"version":"r2","status":"latest","created_at":"2026-12-20","label":"Option B — World Z tilted 15°L, 30°F (in 26.74° tank cam)","metadata":"versions/r2/frag_disc_5cm.json","preview_sheet":"versions/r2/preview_sheet.png","canvas_px":[48,48],"orientation_world":{"tilt_left_deg":15.0,"tilt_forward_deg":30.0}}]},"revisions":{"r1":{"meta":{"schema_version":"1.1","asset_id":"frag_disc_5cm","version":"r1","status":"archived","created_at":"2026-12-20","revision_notes":"Initial upright 2.5D baseline (0 deg left, 0 deg world forward inside 26.74 deg elevated tank camera; 48x40 px).","display_name":"Coral Frag Disc (5 cm, Weathered)","display_name_zh":"幼年珊瑚培育圆饼基质（5cm 磨损灰白）","category":"substrates","material":"porous_aragonite_ceramic","condition":"weathered_worn_grayish_white","description":"Circular ~5 cm diameter by ~2 cm thick weathered grayish-white aragonite/ceramic propagation disc for mounting juvenile coral frags. Ships with 3 distinct worn/chipped variants, dual-layer UV emission masks, and externally controllable mountable-surface metadata and pixel masks.","physical":{"diameter_cm":5.0,"thickness_cm":2.0,"shape":"cylinder_disc","pixels_per_cm":8},"orientation_world":{"tilt_left_deg":0.0,"tilt_forward_deg":0.0,"normal_world":[0.0,0.0,1.0],"u_axis_world":[1.0,0.0,0.0],"v_axis_world":[0.0,1.0,0.0]},"projection":{"style":"2.5d_front_elevated_aquarium","top_ellipse_aspect":0.45,"camera_elevation_deg":26.74,"effective_forward_pitch_deg":26.74,"screen_z_left_tilt_deg":0.0,"wall_foreshortening":0.893,"key_light_direction":"top_left","baked_floor_shadow":false},"sprite":{"canvas_px":[48,40],"visible_bounds_px":{"x":4,"y":3,"w":40,"h":33},"resampling":"nearest","alpha_mode":"binary_0_255"},"pivots":{"base_center_px":[23.5,26.0],"top_center_px":[23.5,12.0],"bottom_edge_px":[23.5,35.0],"z_axis_screen_dir":[0.0,-1.0],"notes":"Use base_center_px for 2.5D rack/grid snapping and Y-depth sorting. Use bottom_edge_px for visual contact alignment on flat shelves."},"footprint":{"type":"ellipse","cx_px":23.5,"cy_px":26.0,"rx_px":19.5,"ry_px":9.0,"radius_cm":2.5},"mountable_surface":{"anchor_control":"external","surface_plane":"top_ellipse","normal_world":[0.0,0.0,1.0],"top_face_ellipse_px":{"cx":23.5,"cy":12.0,"rx":19.5,"ry":9.0},"safe_mount_ellipse_px":{"cx":23.5,"cy":12.0,"rx":15.5,"ry":6.6},"top_face_projection_px":{"center_px":[23.5,12.0],"u_axis_px":[19.5,0.0],"v_axis_px":[0.0,9.0],"radius_px":19.5,"safe_radius_px":15.5,"safe_scale":0.7949,"formula_px":"x = cx + u * u_axis_px[0] + v * v_axis_px[0]; y = cy + u * u_axis_px[1] + v * v_axis_px[1]"},"uv_mapping":{"domain":"u^2 + v^2 <= 1.0 (normalized inside top_face_projection_px; u right, v forward/down)","formula_px":"x = cx + u * u_axis_px[0] + v * v_axis_px[0]; y = cy + u * u_axis_px[1] + v * v_axis_px[1]","formula_cm":"u = dx_cm / 2.5; v = dy_cm / 2.5"},"suggested_default_px":[23.5,12.0],"mask_convention":"RGBA #FFFFFF (alpha=255) marks intact bevel-inset mountable pixels; alpha=0 marks excluded bevel, rim chip, hairline crack, side wall, or empty space."},"uv_fluorescence":{"dual_layer_enabled":true,"has_emission":false,"actinic_albedo_reflectance":0.55,"notes":"Bare weathered aragonite/ceramic does not biofluoresce. Blank transparent *_emission.png masks are shipped so shaders bind albedo+emission uniformly without branching."},"palette":[{"key":"C0","hex":"#DFDDD4","role":"Peak highlight / fresh chip edge catchlight"},{"key":"C1","hex":"#CECCC2","role":"Sunlit top-left surface & bright front-bevel ridge"},{"key":"C2","hex":"#BDBCB2","role":"Primary top face chalky grayish-white light midtone"},{"key":"C3","hex":"#AAA99F","role":"Primary top face midtone & sunlit cylinder side"},{"key":"C4","hex":"#96968D","role":"Worn top scuffs & cylinder mid-left"},{"key":"C5","hex":"#82847D","role":"Cylinder mid-right & shallow abrasion troughs"},{"key":"C6","hex":"#6E726D","role":"Cylinder shadow right, pore interiors, upper-left soft outline"},{"key":"C7","hex":"#595E5C","role":"Deep cylinder shadow, deeper pits, upper-right/left outline"},{"key":"C8","hex":"#444A4B","role":"Deep underside crevice shadow & mid outline"},{"key":"C9","hex":"#31373A","role":"Darkest bottom/bottom-right selective outline & deep notch"},{"key":"P1","hex":"#9C9A8B","role":"Faint warm calcified mineral stain in worn dips"},{"key":"P2","hex":"#777B72","role":"Faint cool saltwater patina near bottom skirt"}],"variants":[{"id":"v01","name":"standard_weathered","description":"Front-right upper rim chip, small back-left nibble, soft diagonal top wear, 5 micro-pits, light lower patina.","weight":0.5,"albedo":"frag_disc_5cm_v01.png","emission":"frag_disc_5cm_v01_emission.png","mount_mask":"frag_disc_5cm_v01_mount_mask.png","mount_area_px":313,"opaque_area_px":1130,"visible_bounds_px":{"x":4,"y":3,"w":40,"h":33}},{"id":"v02","name":"chipped_cracked","description":"Distinct front-left rim chip, bottom-right edge notch, curved right-center hairline crack, horizontal side wear band.","weight":0.3,"albedo":"frag_disc_5cm_v02.png","emission":"frag_disc_5cm_v02_emission.png","mount_mask":"frag_disc_5cm_v02_mount_mask.png","mount_area_px":277,"opaque_area_px":1126,"visible_bounds_px":{"x":4,"y":3,"w":40,"h":33}},{"id":"v03","name":"heavily_eroded","description":"Softened eroded bevel, concave center-left abrasion patch, denser aragonite pitting, richer lower saltwater patina.","weight":0.2,"albedo":"frag_disc_5cm_v03.png","emission":"frag_disc_5cm_v03_emission.png","mount_mask":"frag_disc_5cm_v03_mount_mask.png","mount_area_px":320,"opaque_area_px":1122,"visible_bounds_px":{"x":4,"y":3,"w":40,"h":33}}],"preview_sheet":"preview_sheet.png","generator":"tools/assets/build_frag_disc_5cm.py"},"label":"Upright 2.5D baseline (0°L, 0°F world)","metadata_path":"assets/substrates/frag_disc_5cm/versions/r1/frag_disc_5cm.json","preview_sheet_path":"assets/substrates/frag_disc_5cm/versions/r1/preview_sheet.png","variants":[{"id":"v01","name":"standard_weathered","description":"Front-right upper rim chip, small back-left nibble, soft diagonal top wear, 5 micro-pits, light lower patina.","weight":0.5,"albedo":"frag_disc_5cm_v01.png","emission":"frag_disc_5cm_v01_emission.png","mount_mask":"frag_disc_5cm_v01_mount_mask.png","mount_area_px":313,"opaque_area_px":1130,"visible_bounds_px":{"x":4,"y":3,"w":40,"h":33},"albedo_data":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAoCAYAAAC4h3lxAAAEPElEQVR4nO1ZSU8UQRT+NP6AnunxLgMqHiABHGciaDAuBzgQEzXRGPVg9AQHbv4JD3r1YNBo0MQlUQ5q1MgSEMFEDgzMgne7egYS4nE84Curq171AnKbL6l0T1V31feWeu91DdBEEzvCnt2YdGR0uMH137t7/7+vt6MJbUT78t3s81Nzi/jl1Yz+p2OPt81jX9IXVNJDA2eNcSEE2lpbAQC1ej0wpgvmCZ9uA4pIIlCsB1XSN65cjDWxTt4GIYQqCABgcvY7gHiChFqAiMclreL1xHvWQiqEEHBd1+g/Ueii2wYQLoh1YGR0uDE0cBYpx4lB10StXkfKcQxLEGkhROQcZJkXbz7iw8RblivbGZd8KpXeIlsLukCU+8Qhr8ITvlUIqwvF0bxOHLCTT0paRcZNW8f26h0jo8MNzucfPnkeuRC5jQ4hBDbWPWyse5Fz2HDr+gWcGRg0wnbsMGrbyLrGOQvQRt1Y96Rfh2k1CRLngXKlAk/4yLhpNoLY4LqufJ7caWpu0Zr04sJwISB8E7qua9Xeg7FnmJ6dZ8eItLoX+vLdMunZ4AlfNg5WC3D+bPNxws1rl9jQCUCGTj2EliuVUPIEm9JYC3ARg0hFhUgipGs8SfwHTPLFUpV9jrWAuhBp3KZZ4F/WVUlGXQm5ozl5X6v5gT1GKJaq8Hx+basL0UJqcWYDJT16HuAtoF4BoK21FY+ejmN5dQ1HDrXA8+voy3dL8qR1z68jk3YghFnJsgKQpog4uYUuCFlku0mqXKmgt5DD8uqa1LDrulhZLcHz67Ivk3ascxgCcPW6KogaOrMtWfY6/42PRKoCVHc8cqgFANB+MBsgT8Rt7sMKoEKPOroFqmv8xiK/1kuN0Ijj16XLZNIOMmknlDghMpGFhU5bvy4YuZie+ChntB/Myj6KPkQ+SohIAbZTTuvv0G89iqnEAbDJiixh2wdsHlARFvfjFnjUVOgb35ZpoywRKQCXjam1tx0IfXe7pXWx/FPeh0UgIEQAWkQnkXIc2QrHcsZ7cTN2GFTFkOa56AhYBLCZMw5SjoPZr/NYWS3JpoOrYqPK6/2ZFNvPflJevna1cX7wtLFQkg0dZoHXE+/lPZXTqtI4v5+cXsD3uRmDL2uBX14NxVIVQgi8+/RZ9o+/fBVJjqALq5bafflu2XTyNj42WE8lzgwMNk4e31rgy8wi7ozeBgAp0LlT/dYCj+ufnp03wqZOXtc8ES+uVFntAyF54O8JQEO97+k6jHOn+uUzOsm16srWFUBL9nBgrLeQCw2dFHkyaSdAHICVPBDzZI4+pskihM3fmwGBSAiVvEp64ccSejo7AuSL5Z+Gi8QhnkgAgn4qQALpSYZO5IQQWPixBADo6ezA1NwiANOniTAhDnFCoo965mDJOObganZg6wN+cnqBHUtCWMeu/D/QlT/OHrvvhGgTTTTB4w/5zJraw/Yd4QAAAABJRU5ErkJggg==","emission_data":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAoCAYAAAC4h3lxAAAAHUlEQVR4nO3BAQEAAACCIP+vbkhAAQAAAAAAAPBkHigAAXtTsaoAAAAASUVORK5CYII=","mount_mask_data":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAoCAYAAAC4h3lxAAAAe0lEQVR4nO3WyxaAIAhFUej//5nmTnhEoa2zxypcbaUiADBJuxYyM0sVVm2pXV4k27DbSDFQelJ346tskPDgtxtfRYNckUFfN5+pGQqwMzfAxO5narsBun53FZHa//+ERGZOIVpz/B54ujmjN3HHyR7/FgIAAAAAAIe6ATV+LBRPGqN5AAAAAElFTkSuQmCC"},{"id":"v02","name":"chipped_cracked","description":"Distinct front-left rim chip, bottom-right edge notch, curved right-center hairline crack, horizontal side wear band.","weight":0.3,"albedo":"frag_disc_5cm_v02.png","emission":"frag_disc_5cm_v02_emission.png","mount_mask":"frag_disc_5cm_v02_mount_mask.png","mount_area_px":277,"opaque_area_px":1126,"visible_bounds_px":{"x":4,"y":3,"w":40,"h":33},"albedo_data":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAoCAYAAAC4h3lxAAAE10lEQVR4nO1Zz2scVRz/KKEgvczu255yqPsju8mhhVpiQ6ui1BVJlJBDhZYSehBvySHg39BDoId4MniIRSIYsRTbIMaq0EQaSyK0B3ezO7s5eTDzdpZCEaR0PGy+L2/efN/sTmJv+4Fl972ZefP5fH+9Hwv00ceR8NKLGHR2bibg+hdufPa/v+9IA9qIvnHuNfb+9c1t7Hl+pP/rm18dmsdAkptNwpPj5cg9UkoU8nkAgN9uh66ZwjzZop8B0BFyefpqkERQTwKI+LUrl3odN0IeAIQQsW0AwZtjZwBNULf3xAo4DPGU47DkAeD26hrrtVJxiP2NHoRYL8zOzQST42WkHKcL5TD8dttKNOU4WFpewZ7nY2riIoQQkFJavynEvrvzM35avctyZTu7kU+l0h2yfivUr1ve5gkac35hsScRQCdXbCJeZhlqL+Lg+61Y8lybyNRdF3XXxUgxi1t376l+/Xt9c1u1ASAj0lYuEUWzczNBkpjvRhg4SFaybHWnhoxIo5DPY35hEQAwNXEx9Hwhn0fddUN9i19+G/FCojLKYX5hESPFLC6MjYb6hRBoNqqRPimlsmjddfHp7CdqHF2ESd6GngQsLa+EKpHfbqsY/3j6I2u8Z3OlSJ8e2zrRE5lUT4RNsDlgkjHJm/fYyiYHnbz5jvXNbdWmCuTJlvpwsCYxRyoJUQ63V9e4yQtAxxNkKJ08wZbIbAhRsgGHty5HlEqzzQt112UtnRFpVGoN9hlWgB6nZnynHEfNA8B+Sd2/rtdwG+IMYpInq1dqDXgt/rlYD0gpI4uzOz+shQbLpJ1QBbKRt1mdI68TB6DeJ2V0JRtbhYg4VYpCPo8LY6P44uY36p5rVy51DTNzZjUhhAgJr+7U4LXaingm7fTuAX29TuVSFyKEwEgxqwZMpdKhkAKARrMRIat7ksbWCesg8pm0o9o2JJrIiMAH75extLyCyfEyGs1ocuWyOeSyuchywzY5mQQzaSdidRJjoqsA8oKJuOWGKYq8YebHxoOHAIDhoRyAcB4QefJEoiTWkXQ5zT1DbTNXiHgcbJYnWCcyQq9rEhv8dlt9dJg5Yptpgfgc6CrAky0sLa8kEsItN3Rw1UifaSv13VjSOtgQImsIIdQWj5a3ejnUq4oO2nlxuzIaVxehz7ImcWpzpxlWASZ0EQ9+f8gSMYUNF16NjFPdqeHYwHP89fcT/LnTxEgxCyCcxFz53PN8nMikUKlGhuS3lJenrwa0NtcrR1xC68J0HBt4jn+fdSJV37BTBQKiiapXIML9jS38sflbhC/rgT3PR6XWwPBQDj/+8ivee+dtANGY1gWNvT6qrutVhyYpr9UG7Q6klKEK5MkWKvVdJebW9/cw9eHB5sYWPlYB+9u2AACOv3Lc+jARbjaqoc2LLpSsXgKfvFuPHuPk4CAmx8u4fuNzSOmTpYPhUkdkpdpgrW8VYIogPP3nqfKGjmyupLaP3C4MBvmtR4/V75ODgygVh0zyijgAK3mgx7PRd8cnAgB463z4aJATpIccR/zs6VMADipdpb7bCVnNymfOnQ+6EU8kwBRCIEFm6aPyKaVU1j57+pTaMpoxTZYm9EKckGgxxxwsRU6nuTU70DmZvr+xxV5LQtjEC/l/gELAxFGI9tFHHzz+Ax8/7vp4cCpFAAAAAElFTkSuQmCC","emission_data":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAoCAYAAAC4h3lxAAAAHUlEQVR4nO3BAQEAAACCIP+vbkhAAQAAAAAAAPBkHigAAXtTsaoAAAAASUVORK5CYII=","mount_mask_data":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAoCAYAAAC4h3lxAAAAqElEQVR4nO2VSRLDIAwEUSr//zI5xQ4UjlYvh+6z0MwgltYAAO5Eqhr13rsqJiLfOhEp0Q43sRgehCbD8/poIPcir/FBTAmxqlF7WgszxgdBQ4hV3WE/S1GV+U10YS46jVeVKQ8VR2dbFxGrJHu51QlUPXdH/Nugxx6hmd8Q3g0zBTh7Cq3tIbwfXYmxynty2j+gkQ0RnfI7I5rhimMJAAAAAAAAAA/mA7lTTB2jEEAxAAAAAElFTkSuQmCC"},{"id":"v03","name":"heavily_eroded","description":"Softened eroded bevel, concave center-left abrasion patch, denser aragonite pitting, richer lower saltwater patina.","weight":0.2,"albedo":"frag_disc_5cm_v03.png","emission":"frag_disc_5cm_v03_emission.png","mount_mask":"frag_disc_5cm_v03_mount_mask.png","mount_area_px":320,"opaque_area_px":1122,"visible_bounds_px":{"x":4,"y":3,"w":40,"h":33},"albedo_data":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAoCAYAAAC4h3lxAAAE8UlEQVR4nO1Zz08bRxT+UtFIuURrr9VDc2gwrG0OiRQQDYI2SlQcIYOEemgPPVQ9VMoJDtzyF+QQiQM9BeVAUETUUDVFIgjV/aUGIhyKKyWHmpiYtD1UanZ29xJxiBT34LxhdvbN2i7JjU9CeGdmZ75v3pv33tjAIQ5xIBx5E5NOTk3UufaZ6a9e+3oHnpAj+8HZXnbsWqmMZ64fab81f/N/8+hoZzBHdryQhxAi1GbbNhKWBT8IQu26MFd49DE0bzuCWhJAxL/47JNQux8ESFiWJKuS1skDDWFxzwrqQGtCYgWYiAPA1ZlZ9GQ6MTaSBwB2x1tFNuOYupoKMXZMTk3Uxwt5JCwrdvE40ksrRYwX8rHv61DdkVzs2+Wf8MPKXZYr22gin0gkG6T9xsQm8kII6R6cZbYfV+VndfdJsH6mXOEZRRhdiNt53/f2RbwipS+mitD7SVQ242C3ti3FZDMOhBCgTdPnTNlJE82oBSanJuqcz4eEaOSVaGJczLbtkGV08tQfh9kb30Ss8FbsGwrmFhZD5Amu8HC04yWOdryUbd1dXZH3hRC4c/dHrG9syueUnWQtxUHdJBUt5wGyiurTMWEwAtu28fHoR+ju6sLOkyeR/rVS2ZgAgcZB5sAKoJjOtekWUA+rOpb6VPewbZslDzSSHCeuUq3h1/tlYxRiBZA5iVRcctJJ68LU/83cRCdPbnNusBcA6pwI9gy4woMQAn4QsKSXVoqxRDhcn7+NSrUWalsrlSNkXeHJPwBIJS3knDTODfZiuDAaKWVYASk7aTw0ANBKgtPx5eefyqxNILdxhceumbKTSNlJVKo1uF7Azms8xNmMIxMOl+pbLRvSnWkAwOZvm6wLbTxoRCUuFJPFiLwQ0Uo2NgplMw4SliUXISH62aC25dWGa42N5GVfbbcW6/tc3tCJAw1X4hARwNXrA+/3A9jfLVpYj/djI3ksrxbhBwGbnExhlyytEna9QJI2uQ8rIA4khMCFxJyTliW2iagOnWAqaSGVtGS7afeBJgISloW5hUW2nAb4jAvwwoB9F1zf2ETOSUtXyTnpyAHWRbV9iAm57pOx/RsPNiOW0YVFyg8vgCs85Jy0bNOj0B+Pd9GT6ZTjTYithfwgiJDT4Xp8rqAcwvWNF/Ko7DxlwyaByDdDbCIjIiquzszKaLO8WsTQQH/E3+cWFtvOE2ulcjiUtnCAgZhEpoOEqNdIE8jtTCLo4qKuo7uq6wVNyQMGAVsPH4WeVSu8+85xlMslAI2wSeWxCtXtOBFxUQVovusqIgJuzd888tff/0oRV6avyb6v73yH6p//oDOdlaJ0MrrL+UGA6/O3Q/eAnJMOXYZU1zGRv7e+hd9L91u7Uj5zffRkOnFl+hqVsfXLU5dw8cJ5AMD3P/8CALh44TyyGYclTVdGoOF2QwP9kYysW/q9EydY8lxyJRi/laDKj0rY4cJo/fLUJdmviuCe9XF9p09F1lB3vrLzFLnukyHfJ+KV7Rq7+7ECdBHDhdF635lsqF8lrwtR+4UQcrf7Tp+Sty+1nFahEgdgJN9UgC7k1cVC4vnec3a8aoWllaK8Km49fIS9vRcRojpaIU5o60tV/UJBgvSDd+zY2+z7RF7fYR2tECcc6Ntp7oYkhI8Ph/rY8ffWt0LP7RA14Y38PnDm7CD7+8DrIHyIQxwijP8A0vzVebuXwkAAAAAASUVORK5CYII=","emission_data":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAoCAYAAAC4h3lxAAAAHUlEQVR4nO3BAQEAAACCIP+vbkhAAQAAAAAAAPBkHigAAXtTsaoAAAAASUVORK5CYII=","mount_mask_data":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAoCAYAAAC4h3lxAAAAeElEQVR4nO3WQQ6AMAhEUfD+d8Y9iSkQFKv/rWuHUWMVAYBJ2rWRmVkqWLUlu7xJduDlIMVC6Yu6B/eyRcKL7x7cixY5IoueHj6TGSrwZssCE3c/k70s0PW5q4hkf/8VEpl5CtHM/5wD3rYn8ZWpfyEAAAAAALCpEzUOLBTVwwsXAAAAAElFTkSuQmCC"}]},"r2":{"meta":{"schema_version":"1.1","asset_id":"frag_disc_5cm","version":"r2","status":"latest","created_at":"2026-12-20","revision_notes":"Option B: world Z-axis tilted 15 deg left (-X) and 30 deg forward (+Y), ray-cast through the standard 26.74 deg tank camera (48x48 px). Supersedes archived r1 for all testing.","display_name":"Coral Frag Disc (5 cm, Weathered)","display_name_zh":"幼年珊瑚培育圆饼基质（5cm 磨损灰白）","category":"substrates","material":"porous_aragonite_ceramic","condition":"weathered_worn_grayish_white","description":"Circular ~5 cm diameter by ~2 cm thick weathered grayish-white aragonite/ceramic propagation disc tilted 15 deg left and 30 deg forward in world space inside the 26.74 deg tank camera (Option B). Ships with 3 worn/chipped variants, dual-layer UV masks, and externally controllable mountable-surface affine projection + pixel masks.","physical":{"diameter_cm":5.0,"thickness_cm":2.0,"shape":"cylinder_disc","pixels_per_cm":8},"orientation_world":{"tilt_left_deg":15.0,"tilt_forward_deg":30.0,"normal_world":[-0.22414,0.5,0.83652],"u_axis_world":[0.96593,0.0,0.25882],"v_axis_world":[0.12941,0.86603,-0.48296]},"projection":{"style":"2.5d_front_elevated_aquarium_world_tilted","top_ellipse_aspect":0.823,"camera_elevation_deg":26.74,"effective_forward_pitch_deg":55.38,"screen_z_left_tilt_deg":23.23,"wall_foreshortening":0.568,"key_light_direction":"top_left","baked_floor_shadow":false},"sprite":{"canvas_px":[48,48],"visible_bounds_px":{"x":3,"y":3,"w":42,"h":42},"resampling":"nearest","alpha_mode":"binary_0_255"},"pivots":{"base_center_px":[25.29,27.68],"top_center_px":[21.71,19.32],"bottom_edge_px":[23.0,44.0],"z_axis_screen_dir":[-0.3945,-0.9189],"notes":"Use base_center_px for 2.5D rack/rock snapping and Y-depth sorting. Use top_center_px for top-plane mounting origin and z_axis_screen_dir for normal-biased coral growth."},"footprint":{"type":"projected_cylinder_base","cx_px":25.29,"cy_px":27.68,"rx_px":19.5,"ry_px":16.05,"radius_cm":2.5},"mountable_surface":{"anchor_control":"external","surface_plane":"top_ellipse","normal_world":[-0.22414,0.5,0.83652],"top_face_projection_px":{"center_px":[21.71,19.32],"u_axis_px":[18.84,-4.51],"v_axis_px":[2.52,16.01],"radius_px":19.5,"safe_radius_px":15.5,"safe_scale":0.7949,"formula_px":"x = cx + u * u_axis_px[0] + v * v_axis_px[0]; y = cy + u * u_axis_px[1] + v * v_axis_px[1]"},"uv_mapping":{"domain":"u^2 + v^2 <= 1.0 (disc local top plane; u right-up, v forward-down-right)","formula_px":"x = cx + u * u_axis_px[0] + v * v_axis_px[0]; y = cy + u * u_axis_px[1] + v * v_axis_px[1]","formula_cm":"u = dx_cm / 2.5; v = dy_cm / 2.5"},"suggested_default_px":[21.71,19.32],"mask_convention":"RGBA #FFFFFF (alpha=255) marks intact bevel-inset mountable pixels; alpha=0 marks excluded bevel, rim chip, hairline crack, side wall, or empty space."},"uv_fluorescence":{"dual_layer_enabled":true,"has_emission":false,"actinic_albedo_reflectance":0.55,"notes":"Bare weathered aragonite/ceramic does not biofluoresce. Blank transparent *_emission.png masks are shipped so shaders bind albedo+emission uniformly without branching."},"palette":[{"key":"C0","hex":"#DFDDD4","role":"Peak highlight / fresh chip edge catchlight"},{"key":"C1","hex":"#CECCC2","role":"Sunlit top-left surface & bright front-bevel ridge"},{"key":"C2","hex":"#BDBCB2","role":"Primary top face chalky grayish-white light midtone"},{"key":"C3","hex":"#AAA99F","role":"Primary top face midtone & sunlit cylinder side"},{"key":"C4","hex":"#96968D","role":"Worn top scuffs & cylinder mid-left"},{"key":"C5","hex":"#82847D","role":"Cylinder mid-right & shallow abrasion troughs"},{"key":"C6","hex":"#6E726D","role":"Cylinder shadow right, pore interiors, upper-left soft outline"},{"key":"C7","hex":"#595E5C","role":"Deep cylinder shadow, deeper pits, upper-right/left outline"},{"key":"C8","hex":"#444A4B","role":"Deep underside crevice shadow & mid outline"},{"key":"C9","hex":"#31373A","role":"Darkest bottom/bottom-right selective outline & deep notch"},{"key":"P1","hex":"#9C9A8B","role":"Faint warm calcified mineral stain in worn dips"},{"key":"P2","hex":"#777B72","role":"Faint cool saltwater patina near bottom skirt"}],"variants":[{"id":"v01","name":"standard_weathered","description":"Front-right upper rim chip, subtle back-left wear, diagonal top abrasion scuff, 5 micro-pits, light lower patina.","weight":0.5,"albedo":"frag_disc_5cm_v01.png","emission":"frag_disc_5cm_v01_emission.png","mount_mask":"frag_disc_5cm_v01_mount_mask.png","mount_area_px":617,"opaque_area_px":1342,"visible_bounds_px":{"x":3,"y":3,"w":42,"h":42}},{"id":"v02","name":"chipped_cracked","description":"Distinct front-left rim chip, bottom-right base notch, curved right-center hairline crack, horizontal side wear band.","weight":0.3,"albedo":"frag_disc_5cm_v02.png","emission":"frag_disc_5cm_v02_emission.png","mount_mask":"frag_disc_5cm_v02_mount_mask.png","mount_area_px":579,"opaque_area_px":1340,"visible_bounds_px":{"x":3,"y":3,"w":42,"h":42}},{"id":"v03","name":"heavily_eroded","description":"Softened eroded bevel, concave center-left abrasion hollow, 9 top aragonite pores, meandering side erosion channels, richer skirt patina.","weight":0.2,"albedo":"frag_disc_5cm_v03.png","emission":"frag_disc_5cm_v03_emission.png","mount_mask":"frag_disc_5cm_v03_mount_mask.png","mount_area_px":618,"opaque_area_px":1340,"visible_bounds_px":{"x":3,"y":3,"w":42,"h":42}}],"preview_sheet":"preview_sheet.png","generator":"tools/assets/build_frag_disc_5cm.py"},"label":"Option B — World Z tilted 15°L, 30°F (in 26.74° tank cam)","metadata_path":"assets/substrates/frag_disc_5cm/versions/r2/frag_disc_5cm.json","preview_sheet_path":"assets/substrates/frag_disc_5cm/versions/r2/preview_sheet.png","variants":[{"id":"v01","name":"standard_weathered","description":"Front-right upper rim chip, subtle back-left wear, diagonal top abrasion scuff, 5 micro-pits, light lower patina.","weight":0.5,"albedo":"frag_disc_5cm_v01.png","emission":"frag_disc_5cm_v01_emission.png","mount_mask":"frag_disc_5cm_v01_mount_mask.png","mount_area_px":617,"opaque_area_px":1342,"visible_bounds_px":{"x":3,"y":3,"w":42,"h":42},"albedo_data":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAD7klEQVR4nO1Zz0sUURz/GJ11Zme86+6mq7cMf2DlJYXQIAINklAPYYdQyH8jKFA6FB5kEQU9RJASZJdEscI85m+77+zO6DGC6aDf9c3b+fHem9GTH1hc1jdvPp/v73kDXOEKsVB1EZuOT4y5Qf+bfD2V6D0T2YwnnMvWBa7d3v8DAChYNgBgPj8bi8P1OBcTcSLc0dYaeU1HWytsx8HO7h795ALqQpQEsMRFSLOwHQcA0Nhwg/+XkhBpAeMTY64KceCUvK5pZRGAvxAZEcILyep32luQzWREL/OQjQKF1erGlrAnhBaNT4y5ssQBOfKEnd09mEYKH5a+Com4JrrxZZAHfEMqFJECKHR0PaVESAWGYeBR3z08GXoa2E8IoQKI/MsXz2HbJWECqtbnQb0iDJEekCWfFAzDwOhwP7p7+0K94FtGyfIjgwNSN52ZW8TI4EBFqbxIBPYBIi9jfVYwidA1DfsHB551hmEI7zk63A8A7srykm9FqhBAJTMuWPInxxaqa0yp64vFopBQpVGCKlKYd1jyAHBybOHvv/OUiyIn6iXfJBap+bKJLUOeR1dnS2AyewSIho8o+Wwmg+oaE9U1JkwjBdNIlRvVx+UvQntEQbgT86AqYztO+cP/Dpxam/0QHvb2QNc04fs159K+XlDKAaoqbKKxVcdv6vRDEqVWygMzc4sVJZEnw/+Ni7WNn+XvxWJlZ64QEJZgI4MDFQlOYaBrGqbzC54bJgWr5AAA7t6+hZvtnZ4wivVImc1kPOHybOjxpXZhgPPA5Oupqun8QuRF2Uym7AnWA0ByoQNAyJu+OXCZFgwCkafwCYJyGWUxM7cYe490fTpyjd94XSFgPj9bNZ1fkPKC7NTKI12fxpu376BrGnRNE7Y+kJAH4oDIFywbrybfh67d3jnE1vd1z1TqK4C8IAOVvGHJEz59Ph0xyPp0aBb0dJaIB5IiX2vqALyhQ0eRQQgVsPEjuIzxM5AsDo8OPblTa+owU5pv3Bcs2zd8gJBGdnYm4wKVZ55Jltmmhvryd5Gk5RHaiQuWDavklD1BQtgpUkUM36DCiIdZH4gQcPYc6nZ1nj4jUII9uN9TXsOPxEGC/LpqlMVFjlWUZiESogqRUCHyYdYHBKrQyvJS1bf1X9IE/GCVnETJAzGmUVURUZAhD0gcr3f39rnNuTTMlAYgeQEscQBC5AHJd2QkIikULBtNDfX4vXuEWlPH6tqmMHGC9HsperBmheSydZEdkweRt0oOVtc2AYhbnYXyG8Lu3j63WLSRazwXQqOAH/iSSBYH1IgTYr9m5Z9RSRCJYYlTfBPiECck/qKbF8QiCcJXuELC+A8fUQy3xHMzfgAAAABJRU5ErkJggg==","emission_data":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAH0lEQVR4nO3BAQEAAACCIP+vbkhAAQAAAAAAAAAALwYkMAAB5ewAXAAAAABJRU5ErkJggg==","mount_mask_data":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAuElEQVR4nO2Y0RGAMAhDqfvvjAPoedAQpTXvX5qQ6oFmQgghAEZlMXf38MFjlJwNF8mIvhUAGjmQh1HxFTWm3FcIvwiZTCKdAEM8UjdlgCUeqR82wBY/C/QSM8g2KmSga/fNAgY6izdreIWy7G2g+/Ux2z2BFWhnIDsTtTOQpZWBmYn00UDV1sSkTQK0feCNFJAzQgkwTXy6E6NUNCZdoGK8qEz01aWecRXp/4VW+BQLIYQQQgjxU06GWkQnFQWaGgAAAABJRU5ErkJggg=="},{"id":"v02","name":"chipped_cracked","description":"Distinct front-left rim chip, bottom-right base notch, curved right-center hairline crack, horizontal side wear band.","weight":0.3,"albedo":"frag_disc_5cm_v02.png","emission":"frag_disc_5cm_v02_emission.png","mount_mask":"frag_disc_5cm_v02_mount_mask.png","mount_area_px":579,"opaque_area_px":1340,"visible_bounds_px":{"x":3,"y":3,"w":42,"h":42},"albedo_data":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAEI0lEQVR4nO1Zz0sUURz/FP0BuzvrvdJ085ZRhpWHUohVkMINkjAPsh3ChSQveeomCB3sJh5iiQI7RKAiWCcxtiQ8tuuvuu/sztQ/MB3W7/TmzXtv3vwQOvgBmXXm+2Y+n+/7fN97Mw84wQli4dRx3LQ0PeXIri28fJXoMxO5GU8413FWGlvd/wUAqJsW3pXfxH7+mTiNiTgRvnb1ijLesm10dV4AANR29wDAARBLSKSGLPEg0gTLtpFOpWDZtud8bXcPm5Ud9/+wYkILKE1POWGIs5CJANwewWZlJ5QI7UDK+o3eHnS0t+s2c8GS54+EKCK0gkrTU05U4oCcPHudUNvdQ9bI4MPqZy0Rp4+LvGXb7h9Lks88bycqcl0oBcQhL4PMPiwMw8Ddodt4MP5QOp8QpALCkuczTvi4tuGLY48q1E0rMCbQQrpgPc1iYqzgE6EDwzBQfDSKgfyQsheEAqJYR5ZRy7YxMVbAUnkZS+VlafsoIgHFTBzW97Ihko4zpSIAYH5hEQAwOX7f034kPyisi+KjUQBwPq2tCkcknwDKfhR8XNvAxFhBWKh0VAnhyRuGEfjMxGoAaPmd0Gg0sH9w4KsNKvSZUhEzpaLSVjoQClDZJ53OIJ3OKG+6f3Dg+S0qcNGIJUN/X4+0mD0C4tiHQOT//Dbx57cJQD1kzpSKkQsYiGAhy2rCspra8UE+1u2F7tx5YS/Eeh8Q4Z/92rXJTYwVtGN5xC7i+YVFrKz7LRCGkCp2q7INs9m63mj4Z2ZfD+gMXSxoWNQlFBXZTAo3r18GAGfn6xd3TtDugddv3yuvy9ZChDiFqoJvdnsw/tARZVUF3YyrVqAisPbJZlIwmzY2t74jsAeS8m+c2K3KtlZc7CKWrUKTAGWffo/kB30xPgHvym9OLZWXtbN1HAWrm33gP+wBIs96n/Bsds7jf0AigHpBB0n2AE+exebWd2GbWDPxcZOXjTwslAIq37alH7CSIs/6nSevA6mAo28yDuD/5skvqQ9/Hmo9jIeMPHsu6MVe2QN104LZtLGyvoFsJuUKef5iDm3ZtCf26ZPHrZWqRs8EEWfPT47fx7PZuWgCjt5Dnf6+HlfI8J3WWMxnJmiJLRoaefLkeULdtALf2LSKOJtJobr/y/Xlxc5z+LH70xcnWpXyEGVc5HdKULV2KC1gQPPb6EB+yLk3fMt9uNm0PdkiAsN3BoUiZDZh25Lf2eQEkQ8loDt33pMpFakg8FZhz4chD4T4vC4SAegJEVmE9zqhWmuNaDrkgZAbHCRChCCSrFVYEPm2bFo5YckQeoeGXqxlQkTIdZx1N/cAb8aJOKCfdRaRN9cG8kNOo2Eh1+UX0pZNo25a7lGEuMQJsbc5L/X2ebdYjwTRRCfyNyEOcULiG928IBZJED7BCRLGX6/UjU++iCsBAAAAAElFTkSuQmCC","emission_data":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAH0lEQVR4nO3BAQEAAACCIP+vbkhAAQAAAAAAAAAALwYkMAAB5ewAXAAAAABJRU5ErkJggg==","mount_mask_data":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAA3ElEQVR4nO2XwQ7DIAxDS///n7NLW6GNAkmcwCS/46Qau+4IHAchhBAHBSkmIjK9cCmQtd0iGtNNA84gp+dhr3mEhik9wviPEWMT6ga05meNWV+KKoDVfGSI6QAW8fqZcqHVGBFa77NIw3hPUxPUtQvN0jKLamQYALXjyMX370vngIVWEE+I9AA3qGa7ASIG1pt+2iDbjeUB7hZSJnEUnk9piwAetgpg+SN3A0ScXdBs00DYNprRQvgkjgzxd2ehGsSLUQsgjhfIRlMv9ctuZCNQtytCCCGEEEJIKh+0jnAqUjqf7QAAAABJRU5ErkJggg=="},{"id":"v03","name":"heavily_eroded","description":"Softened eroded bevel, concave center-left abrasion hollow, 9 top aragonite pores, meandering side erosion channels, richer skirt patina.","weight":0.2,"albedo":"frag_disc_5cm_v03.png","emission":"frag_disc_5cm_v03_emission.png","mount_mask":"frag_disc_5cm_v03_mount_mask.png","mount_area_px":618,"opaque_area_px":1340,"visible_bounds_px":{"x":3,"y":3,"w":42,"h":42},"albedo_data":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAEZklEQVR4nO1Zv2/TShz/FFXMds7ZC03TwFYqaNVQljYSSniqOjyk94SqN6C3tUMl/gokhjKBOlRRRaUyIIayAFNUFKhQN5Q2qGKvHXtGT+QN4Xs923fns+N26keKHDsX+/P5/rw7A5e4xFAYOY+brq2v9lW/bTx7nuszc7lZlHClNKYc2/n+AwBw6voAgJ3m9lAcRof5MxEnwrN3bkvH+UHAv0+WJwAAR8ddutQHsgvJJEAkriJN8IMAtmWFRABnQgRkEpJawNr6at+EOMG2LH6UiZEJSSPCeCBZ/e7MLZTGx03/pkTUI8BZWLXah8aeMBq0tr7az4u4CJUIhxXwZu+jkYgrSQMukjwgDSkttALOizxwlhsyMMaw3FjAXyuPlP2EoEzii7a8DNQrdEgMoTzhBwGOjrv8AwBv372XjmWMoejYWKw3tF6QCshifbLs1qvXoXPxKDQvAIOEXarXlOG03FhIfK7SA2lDh+r7Ur0WOqcjkb86+gtXR3+F/qsLq5uV61ovxHKArK/D042XuFG+hgf3a/zhnudJx+rIJVUcxhiW6jV867xQjsk0lXiy9i8nJyPueR4YY6Frk+UJHB138fO/K/w8D0gFyMLHtgv8u+/3QuRdrxca67CCUkQa0P3vzd0CgP6Hd3uxxhbKAZPwyYLN5i722wex66oKlAbGIeT7YStHrU+JSSFSGh/n8f945aF0RkoVKKk3uL0ANyvXATRiXhi6DzjsLLSIvAwqkqaNzSlY0uuZFzSMMe4FUQQQtn5W0L073RMAAy94Xrwzx0wWTTwCNSiCbVmxsZT8w5KXwSlYmK9OY2pmLtQTjEPon7//lF5njPGPHwRKA4hIk7xuLwgdowgJ2Hj2fGSzuWt8c9uytLNKQrQK6aYPQDx8CLLJndQDJiGw9eo1/CAwGvt45SEe3K+lekane8KtrkpgYIgqlGTFKEzzQtbZVeEDSATsNLdHNpu72gdGZ5p5Q7S+iKJjx65d6HrABCryANDa/4rDz5+SGxl54SIghsx++0AbLjIkeuC8woRAZTdKXkxc3dJS24nbXw4wWZ7gIkzmLWlB5TVqeTon8rLwATQe2Gluj7Tah6H6LZIXd9zEYxrIyEdLZtGxpclL0G4cLdYb/d9zcQBAdVa+nZjWMyLxSmmM71iLqJTG0GofAgA6RydS6wMGO3NREYBaiAlpQF7XZUJOXR9Fx1aGD5BxNipbnCTBpLqQCIr7JPKA4d4oecHtBXAKVoxMpTQGtxcof5dBN87E8gTjRkbxSg8Xk83tBTysspI/dX3+MSUPpNheX6w3+oNlXbxSkOWrs7d5PSeS0aMMp66P+dkpdL7/QGv/KwAYkU8lQBTxrXMCEiOCRJjM9ynOb5SvcWGmVheR+r3UYn2wsKbdMs/zsfzHYAvQdBpAYUJeSWt1Ebm8pZyamevPV6d57S46dqj9U3iI1QXAUMQJub2zpbXqfHVaOYYIE4YhTsj9RXd00S0iD8KXuETO+B/NCIsLwA5QcgAAAABJRU5ErkJggg==","emission_data":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAH0lEQVR4nO3BAQEAAACCIP+vbkhAAQAAAAAAAAAALwYkMAAB5ewAXAAAAABJRU5ErkJggg==","mount_mask_data":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAuElEQVR4nO2YwRKAIAhEtf//Zzp1qjFgwdD23YXdlnGk1gghhAD0yGIiIurGvYf0hotYRD8KAI0cyGFUfEQNl/sI4TchziTMCWSIR+qaDGSJR+qrDWSL96IyMFO8tRd0C1Xg1UDV0bnYP4HqDA1UH5/Wdk9gBcoZsL6JyhmwUsqA50U6NBC1NWVSJoG0fWBGCkgPVQKZJj7diVEiPoy5QMTzIjLRqUt9xiim/xda4SomhBBCCCHkp5yHg0QnSYADmAAAAABJRU5ErkJggg=="}]}}}]}/*__GALLERY_DATA_END__*/;
+
+const state = {
+  cat: 'all',
+  search: '',
+  assetId: GALLERY_DATA.assets[0]?.asset_id || null,
+  versionMode: null, // revision string or 'compare'
+  variantMode: 'v01', // variant id or 'all'
+  zoom: 6,
+  bg: 'water',
+  uv: 0,
+  overlays: { mount: false, pivots: true, grid: false, inset1x: true },
+  tab: 'specs',
+  probe: null, // {x, y, version, variantId}
+};
+
+const imgCache = new Map();
+
+function loadImg(src) {
+  if (!src) return Promise.resolve(null);
+  if (imgCache.has(src)) return imgCache.get(src);
+  const p = new Promise((resolve) => {
+    const im = new Image();
+    im.onload = () => resolve(im);
+    im.onerror = () => resolve(null);
+    im.src = src;
+  });
+  imgCache.set(src, p);
+  return p;
+}
+
+const dataCache = new Map();
+async function getPixels(src) {
+  if (!src) return null;
+  if (dataCache.has(src)) return dataCache.get(src);
+  const im = await loadImg(src);
+  if (!im) return null;
+  const c = document.createElement('canvas');
+  c.width = im.width; c.height = im.height;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(im, 0, 0);
+  const id = ctx.getImageData(0, 0, im.width, im.height);
+  dataCache.set(src, id);
+  return id;
+}
+
+function getAsset() {
+  return GALLERY_DATA.assets.find((a) => a.asset_id === state.assetId) || GALLERY_DATA.assets[0];
+}
+
+function initSelection() {
+  const a = getAsset();
+  if (a && !state.versionMode) state.versionMode = a.latest_version;
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  clearTimeout(showToast._tm);
+  showToast._tm = setTimeout(() => { t.style.display = 'none'; }, 1400);
+}
+
+function copyText(text, label) {
+  navigator.clipboard?.writeText(text).then(() => showToast('Copied ' + label)).catch(() => showToast('Select text to copy'));
+}
+
+function drawBackdrop(ctx, w, h, zoom, mode) {
+  if (mode === 'water') {
+    ctx.fillStyle = '#0e1e2e'; ctx.fillRect(0, 0, w, h);
+  } else if (mode === 'actinic') {
+    ctx.fillStyle = '#070b1a'; ctx.fillRect(0, 0, w, h);
+  } else if (mode === 'sand') {
+    ctx.fillStyle = '#cbbfa0'; ctx.fillRect(0, 0, w, h);
+  } else {
+    const step = Math.max(8, zoom * 2);
+    for (let y = 0; y < h; y += step) {
+      for (let x = 0; x < w; x += step) {
+        ctx.fillStyle = ((x / step + y / step) % 2 === 0) ? '#26323e' : '#1b242e';
+        ctx.fillRect(x, y, step, step);
+      }
+    }
+  }
+}
+
+function compositeUV(albData, emiData, reflectance, uvFactor) {
+  const w = albData.width, h = albData.height;
+  const out = new ImageData(w, h);
+  const a = albData.data, e = emiData ? emiData.data : null, o = out.data;
+  const tr = 1.0 + (0.22 * reflectance - 1.0) * uvFactor;
+  const tg = 1.0 + (0.42 * reflectance - 1.0) * uvFactor;
+  const tb = 1.0 + (0.92 * reflectance - 1.0) * uvFactor;
+  const ef = uvFactor * 1.25;
+  for (let i = 0; i < a.length; i += 4) {
+    if (a[i + 3] === 0) continue;
+    const ea = e ? (e[i + 3] / 255) * ef : 0;
+    o[i] = Math.min(255, Math.round(a[i] * tr + (e ? e[i] * ea : 0)));
+    o[i + 1] = Math.min(255, Math.round(a[i + 1] * tg + (e ? e[i + 1] * ea : 0)));
+    o[i + 2] = Math.min(255, Math.round(a[i + 2] * tb + (e ? e[i + 2] * ea : 0)));
+    o[i + 3] = 255;
+  }
+  return out;
+}
+
+function invertMountUV(proj, x, y) {
+  const [cx, cy] = proj.center_px;
+  const [ux, uy] = proj.u_axis_px;
+  const [vx, vy] = proj.v_axis_px;
+  const dx = x - cx, dy = y - cy;
+  const det = ux * vy - vx * uy;
+  if (Math.abs(det) < 1e-6) return null;
+  const u = (dx * vy - vx * dy) / det;
+  const v = (ux * dy - dx * uy) / det;
+  return { u, v, dxCm: u * 2.5, dyCm: v * 2.5, r: Math.hypot(u, v), safe: u * u + v * v <= proj.safe_scale * proj.safe_scale };
+}
+
+async function renderCanvasCell(canvas, revObj, varObj) {
+  const meta = revObj.meta;
+  const [sw, sh] = meta.sprite.canvas_px;
+  const z = state.zoom;
+  const cw = sw * z, ch = sh * z;
+  canvas.width = cw; canvas.height = ch;
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+
+  drawBackdrop(ctx, cw, ch, z, state.bg);
+
+  const [albData, emiData, mntData] = await Promise.all([
+    getPixels(varObj.albedo_data),
+    getPixels(varObj.emission_data),
+    getPixels(varObj.mount_mask_data),
+  ]);
+  const comp = compositeUV(albData, emiData, meta.uv_fluorescence?.actinic_albedo_reflectance ?? 0.55, state.uv / 100);
+  const off = document.createElement('canvas');
+  off.width = sw; off.height = sh;
+  off.getContext('2d').putImageData(comp, 0, 0);
+  ctx.drawImage(off, 0, 0, cw, ch);
+
+  if (state.overlays.mount && mntData) {
+    ctx.fillStyle = 'rgba(46, 224, 152, 0.36)';
+    for (let y = 0; y < sh; y++) {
+      for (let x = 0; x < sw; x++) {
+        if (mntData.data[(y * sw + x) * 4 + 3] === 255) {
+          ctx.fillRect(x * z, y * z, z, z);
+        }
+      }
+    }
+  }
+
+  if (state.overlays.grid && z >= 4) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.09)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = 0; x <= sw; x++) { ctx.moveTo(x * z + 0.5, 0); ctx.lineTo(x * z + 0.5, ch); }
+    for (let y = 0; y <= sh; y++) { ctx.moveTo(0, y * z + 0.5); ctx.lineTo(cw, y * z + 0.5); }
+    ctx.stroke();
+  }
+
+  if (state.overlays.pivots) {
+    const bp = meta.pivots.base_center_px;
+    const tp = meta.pivots.top_center_px;
+    const be = meta.pivots.bottom_edge_px;
+    const bx = (bp[0] + 0.5) * z, by = (bp[1] + 0.5) * z;
+    if (tp) {
+      const tx = (tp[0] + 0.5) * z, ty = (tp[1] + 0.5) * z;
+      const zd = meta.pivots.z_axis_screen_dir || [0, -1];
+      const zx = tx + zd[0] * z * 7, zy = ty + zd[1] * z * 7;
+      ctx.strokeStyle = 'rgba(255,196,64,0.88)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(zx, zy); ctx.stroke();
+      const ang = Math.atan2(zy - ty, zx - tx), ah = Math.max(6, z * 1.1);
+      ctx.fillStyle = '#ffc440';
+      ctx.beginPath();
+      ctx.moveTo(zx, zy);
+      ctx.lineTo(zx - ah * Math.cos(ang - 0.55), zy - ah * Math.sin(ang - 0.55));
+      ctx.lineTo(zx - ah * Math.cos(ang + 0.55), zy - ah * Math.sin(ang + 0.55));
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffc440';
+      ctx.beginPath(); ctx.arc(tx, ty, Math.max(2.5, z * 0.45), 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.strokeStyle = '#40d2ff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(bx - 8, by); ctx.lineTo(bx + 8, by); ctx.moveTo(bx, by - 8); ctx.lineTo(bx, by + 8); ctx.stroke();
+    if (be) {
+      const ex = (be[0] + 0.5) * z, ey = (be[1] + 0.5) * z;
+      ctx.fillStyle = '#ffc440';
+      ctx.fillRect(ex - 6, ey - 1, 12, 2);
+    }
+  }
+
+  if (state.overlays.inset1x && z >= 4) {
+    const pad = 6;
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.fillRect(pad - 2, ch - sh - pad - 2, sw + 4, sh + 4);
+    ctx.drawImage(off, pad, ch - sh - pad);
+  }
+
+  if (state.probe && state.probe.version === meta.version && state.probe.variantId === varObj.id) {
+    const px = (state.probe.x + 0.5) * z, py = (state.probe.y + 0.5) * z;
+    const valid = mntData ? mntData.data[(state.probe.y * sw + state.probe.x) * 4 + 3] === 255 : false;
+    ctx.strokeStyle = valid ? '#34d399' : '#f87171';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(px, py, Math.max(5, z * 0.8), 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = valid ? '#34d399' : '#f87171';
+    ctx.beginPath(); ctx.arc(px, py, 2.5, 0, Math.PI * 2); ctx.fill();
+  }
+
+  canvas._meta = { meta, varObj, mntData };
+}
+
+function updateProbeReadout(meta, varObj, mntData, x, y) {
+  const [sw, sh] = meta.sprite.canvas_px;
+  if (x < 0 || y < 0 || x >= sw || y >= sh) return;
+  const valid = mntData ? mntData.data[(y * sw + x) * 4 + 3] === 255 : false;
+  const proj = meta.mountable_surface?.top_face_projection_px;
+  const uv = proj ? invertMountUV(proj, x, y) : null;
+  const el = document.getElementById('mountReadout');
+  el.innerHTML =
+    `<span><strong>${meta.version} · ${varObj.id}</strong></span>` +
+    `<span>px=(${x}, ${y})</span>` +
+    (uv ? `<span>u=${uv.u.toFixed(2)}, v=${uv.v.toFixed(2)}</span><span>offset=(${uv.dxCm.toFixed(2)}, ${uv.dyCm.toFixed(2)}) cm</span>` : '') +
+    `<span class="valid-badge ${valid ? 'valid-ok' : 'valid-bad'}">${valid ? 'MOUNT VALID ✓' : 'EXCLUDED / DAMAGED ✗'}</span>`;
+}
+
+function renderSidebar() {
+  const cats = ['all', ...new Set(GALLERY_DATA.assets.map((a) => a.category))];
+  const ct = document.getElementById('catTabs');
+  ct.innerHTML = cats.map((c) => `<button class="btn ${state.cat === c ? 'active' : ''}" data-cat="${c}">${c}</button>`).join('');
+  ct.querySelectorAll('button').forEach((b) => {
+    b.onclick = () => { state.cat = b.dataset.cat; renderSidebar(); };
+  });
+
+  const q = state.search.trim().toLowerCase();
+  const filtered = GALLERY_DATA.assets.filter((a) => {
+    if (state.cat !== 'all' && a.category !== state.cat) return false;
+    if (!q) return true;
+    return `${a.asset_id} ${a.display_name} ${a.display_name_zh}`.toLowerCase().includes(q);
+  });
+
+  const totalRevs = GALLERY_DATA.assets.reduce((acc, a) => acc + a.versions.length, 0);
+  document.getElementById('statSummary').textContent = `${GALLERY_DATA.assets.length} asset(s) · ${totalRevs} revision(s)`;
+
+  const list = document.getElementById('assetList');
+  list.innerHTML = filtered.map((a) => {
+    const latest = a.revisions[a.latest_version];
+    const thumb = latest.variants[0]?.albedo_data || '';
+    const sel = a.asset_id === state.assetId ? 'selected' : '';
+    return `<div class="asset-item ${sel}" data-aid="${a.asset_id}">
+      <img class="asset-thumb" src="${thumb}" alt="${a.asset_id}" />
+      <div style="min-width:0;">
+        <div class="mono" style="font-weight:700;font-size:12px;">${a.asset_id}</div>
+        <div style="font-size:12px;color:var(--muted);">${a.display_name_zh}</div>
+        <div style="display:flex;gap:5px;margin-top:4px;flex-wrap:wrap;">
+          <span class="pill latest mono" style="padding:1px 6px;">LATEST ${a.latest_version}</span>
+          <span class="pill mono" style="padding:1px 6px;">${a.versions.length} rev</span>
+        </div>
+      </div>
+    </div>`;
+  }).join('') || `<div style="color:var(--muted);font-size:12px;">No matching assets.</div>`;
+
+  list.querySelectorAll('.asset-item').forEach((el) => {
+    el.onclick = () => {
+      state.assetId = el.dataset.aid;
+      state.versionMode = getAsset().latest_version;
+      state.probe = null;
+      renderAll();
+    };
+  });
+}
+
+function renderStage() {
+  const asset = getAsset();
+  if (!asset) return;
+  const activeVer = state.versionMode === 'compare' ? asset.latest_version : state.versionMode;
+  const rev = asset.revisions[activeVer];
+
+  document.getElementById('assetTitle').textContent = `${asset.asset_id} — ${asset.display_name_zh}`;
+  const isLatest = activeVer === asset.latest_version;
+  const badge = document.getElementById('activeVerBadge');
+  badge.className = `pill mono ${state.versionMode === 'compare' ? 'latest' : (isLatest ? 'latest' : 'arch')}`;
+  badge.textContent = state.versionMode === 'compare'
+    ? `COMPARE (${asset.versions.join(' vs ')})`
+    : `${activeVer} · ${isLatest ? 'LATEST (TEST TARGET)' : 'ARCHIVED'}`;
+  document.getElementById('assetSubtitle').textContent =
+    `${rev.meta.physical.diameter_cm} cm Ø × ${rev.meta.physical.thickness_cm} cm H · ${rev.meta.sprite.canvas_px[0]}×${rev.meta.sprite.canvas_px[1]} px @ ${rev.meta.physical.pixels_per_cm} px/cm · ${rev.label}`;
+
+  // Version buttons
+  const vb = document.getElementById('versionBtns');
+  vb.innerHTML =
+    [...asset.versions].reverse().map((v) => {
+      const label = v === asset.latest_version ? `${v} (LATEST)` : `${v} (archived)`;
+      return `<button class="btn mono ${state.versionMode === v ? 'active' : ''}" data-ver="${v}">${label}</button>`;
+    }).join('') +
+    (asset.versions.length >= 2
+      ? `<button class="btn ${state.versionMode === 'compare' ? 'active' : ''}" data-ver="compare">Compare</button>`
+      : '');
+  vb.querySelectorAll('button').forEach((b) => {
+    b.onclick = () => { state.versionMode = b.dataset.ver; state.probe = null; renderStage(); renderDetail(); };
+  });
+
+  // Variants
+  const vrb = document.getElementById('variantBtns');
+  const vars = rev.variants.map((v) => v.id);
+  vrb.innerHTML = vars.map((vid) => `<button class="btn mono ${state.variantMode === vid ? 'active' : ''}" data-var="${vid}">${vid}</button>`).join('') +
+    `<button class="btn ${state.variantMode === 'all' ? 'active' : ''}" data-var="all">All ${vars.length}</button>`;
+  vrb.querySelectorAll('button').forEach((b) => {
+    b.onclick = () => { state.variantMode = b.dataset.var; renderStage(); };
+  });
+
+  // Zoom
+  const zb = document.getElementById('zoomBtns');
+  zb.innerHTML = [1, 2, 4, 6, 8].map((z) => `<button class="btn mono ${state.zoom === z ? 'active' : ''}" data-z="${z}">${z}×</button>`).join('');
+  zb.querySelectorAll('button').forEach((b) => {
+    b.onclick = () => { state.zoom = Number(b.dataset.z); renderStage(); };
+  });
+
+  // Backdrops
+  const bgDefs = [['water', 'Dark Water'], ['actinic', 'Actinic'], ['sand', 'Sand'], ['check', 'Alpha']];
+  const bgb = document.getElementById('bgBtns');
+  bgb.innerHTML = bgDefs.map(([k, l]) => `<button class="btn ${state.bg === k ? 'active' : ''}" data-bg="${k}">${l}</button>`).join('');
+  bgb.querySelectorAll('button').forEach((b) => {
+    b.onclick = () => { state.bg = b.dataset.bg; renderStage(); };
+  });
+
+  // Overlays
+  const ovDefs = [['mount', 'Mount Mask'], ['pivots', 'Pivots & Z'], ['grid', 'Pixel Grid'], ['inset1x', '1× Inset']];
+  const ovb = document.getElementById('overlayBtns');
+  ovb.innerHTML = ovDefs.map(([k, l]) => `<button class="btn ${state.overlays[k] ? 'ok-active' : ''}" data-ov="${k}">${l}</button>`).join('');
+  ovb.querySelectorAll('button').forEach((b) => {
+    b.onclick = () => { state.overlays[b.dataset.ov] = !state.overlays[b.dataset.ov]; renderStage(); };
+  });
+
+  // Stage canvases
+  const grid = document.getElementById('stageGrid');
+  grid.innerHTML = '';
+  const items = [];
+  if (state.versionMode === 'compare') {
+    for (const v of asset.versions) {
+      const rObj = asset.revisions[v];
+      const vList = state.variantMode === 'all' ? rObj.variants : rObj.variants.filter((x) => x.id === state.variantMode);
+      for (const vo of vList) items.push({ rObj, vo });
+    }
+  } else {
+    const vList = state.variantMode === 'all' ? rev.variants : rev.variants.filter((x) => x.id === state.variantMode);
+    for (const vo of vList) items.push({ rObj: rev, vo });
+  }
+
+  for (const { rObj, vo } of items) {
+    const box = document.createElement('div');
+    box.className = 'stage-box';
+    const isLat = rObj.meta.version === asset.latest_version;
+    box.innerHTML = `<div class="stage-cap mono"><span>${rObj.meta.version} · ${vo.id}</span><span class="pill ${isLat ? 'latest' : 'arch'}" style="padding:1px 6px;">${isLat ? 'LATEST' : 'archived'}</span><span>${rObj.meta.sprite.canvas_px[0]}×${rObj.meta.sprite.canvas_px[1]}</span></div>`;
+    const cv = document.createElement('canvas');
+    cv.className = 'pix';
+    box.appendChild(cv);
+    grid.appendChild(box);
+    renderCanvasCell(cv, rObj, vo);
+
+    const handlePointer = (ev, lockProbe) => {
+      if (!cv._meta) return;
+      const rect = cv.getBoundingClientRect();
+      const x = Math.floor((ev.clientX - rect.left) / state.zoom);
+      const y = Math.floor((ev.clientY - rect.top) / state.zoom);
+      if (lockProbe) {
+        state.probe = { x, y, version: cv._meta.meta.version, variantId: cv._meta.varObj.id };
+        renderCanvasCell(cv, rObj, vo);
+      }
+      updateProbeReadout(cv._meta.meta, cv._meta.varObj, cv._meta.mntData, x, y);
+    };
+    cv.addEventListener('mousemove', (e) => handlePointer(e, false));
+    cv.addEventListener('click', (e) => handlePointer(e, true));
+  }
+}
+
+function renderDetail() {
+  const asset = getAsset();
+  if (!asset) return;
+  const activeVer = state.versionMode === 'compare' ? asset.latest_version : state.versionMode;
+  const rev = asset.revisions[activeVer];
+  const m = rev.meta;
+
+  const tabs = [['specs', 'Specs & Geometry'], ['history', 'Version History'], ['palette', 'Palette'], ['json', 'Agent JSON & Loader']];
+  const tb = document.getElementById('detailTabs');
+  tb.innerHTML = tabs.map(([k, l]) => `<button class="btn ${state.tab === k ? 'active' : ''}" data-tab="${k}">${l}</button>`).join('');
+  tb.querySelectorAll('button').forEach((b) => {
+    b.onclick = () => { state.tab = b.dataset.tab; renderDetail(); };
+  });
+
+  const panel = document.getElementById('detailPanel');
+  if (state.tab === 'specs') {
+    const ori = m.orientation_world || {};
+    const proj = m.projection || {};
+    const kvs = [
+      ['Revision / Status', `${m.version} (${m.status})`],
+      ['Physical Size', `${m.physical.diameter_cm} cm Ø × ${m.physical.thickness_cm} cm H (${m.physical.pixels_per_cm} px/cm)`],
+      ['World Orientation', `Left ${ori.tilt_left_deg ?? 0}° · Forward ${ori.tilt_forward_deg ?? 0}°`],
+      ['Camera Projection', `elev ${proj.camera_elevation_deg}° → eff fwd ${proj.effective_forward_pitch_deg ?? proj.camera_elevation_deg}°, screen left ${proj.screen_z_left_tilt_deg ?? 0}°, aspect ${proj.top_ellipse_aspect}`],
+      ['Canvas / Visible BBox', `${m.sprite.canvas_px[0]}×${m.sprite.canvas_px[1]} px / ${m.sprite.visible_bounds_px.w}×${m.sprite.visible_bounds_px.h} px @ (${m.sprite.visible_bounds_px.x},${m.sprite.visible_bounds_px.y})`],
+      ['base_center_px', JSON.stringify(m.pivots.base_center_px)],
+      ['top_center_px', JSON.stringify(m.pivots.top_center_px || m.mountable_surface?.suggested_default_px)],
+      ['bottom_edge_px', JSON.stringify(m.pivots.bottom_edge_px)],
+      ['UV Fluorescence', `dual-layer · has_emission=${m.uv_fluorescence.has_emission} · actinic_reflectance=${m.uv_fluorescence.actinic_albedo_reflectance}`],
+      ['Mountable Surface', `anchor_control="${m.mountable_surface.anchor_control}" · safe_scale=${m.mountable_surface.top_face_projection_px?.safe_scale ?? '-'}`],
+    ];
+    panel.innerHTML = `<div class="spec-grid">${kvs.map(([k, v]) => `<div class="kv"><div class="k">${k}</div><div class="v mono">${v}</div></div>`).join('')}</div>`;
+  } else if (state.tab === 'history') {
+    const rows = asset.versions.slice().reverse().map((v) => {
+      const r = asset.revisions[v];
+      const rm = r.meta;
+      const isLat = v === asset.latest_version;
+      const areas = r.variants.map((x) => `${x.id}:${x.mount_area_px ?? '-'}`).join(' / ');
+      return `<tr>
+        <td class="mono"><strong>${v}</strong></td>
+        <td><span class="pill ${isLat ? 'latest' : 'arch'}" style="padding:1px 7px;">${isLat ? 'LATEST' : 'archived'}</span></td>
+        <td>${r.label}</td>
+        <td class="mono">${rm.sprite.canvas_px[0]}×${rm.sprite.canvas_px[1]}</td>
+        <td class="mono">${areas}</td>
+        <td><button class="btn" data-jump="${v}">Inspect</button></td>
+      </tr>`;
+    }).join('');
+    panel.innerHTML = `<div style="overflow-x:auto;"><table><thead><tr><th>Revision</th><th>Status</th><th>Notes</th><th>Canvas</th><th>mount_mask px</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    panel.querySelectorAll('[data-jump]').forEach((b) => {
+      b.onclick = () => { state.versionMode = b.dataset.jump; renderStage(); renderDetail(); };
+    });
+  } else if (state.tab === 'palette') {
+    panel.innerHTML = `<div class="pal-grid">${m.palette.map((p) => {
+      const r = parseInt(p.hex.slice(1, 3), 16), g = parseInt(p.hex.slice(3, 5), 16), b = parseInt(p.hex.slice(5, 7), 16);
+      const tc = (r + g + b) / 3 > 130 ? '#14181c' : '#f1f5f9';
+      return `<div class="swatch" data-hex="${p.hex}">
+        <div class="swatch-color mono" style="background:${p.hex};color:${tc};">${p.key} · ${p.hex}</div>
+        <div class="swatch-meta">${p.role}</div>
+      </div>`;
+    }).join('')}</div>`;
+    panel.querySelectorAll('.swatch').forEach((s) => {
+      s.onclick = () => copyText(s.dataset.hex, s.dataset.hex);
+    });
+  } else {
+    const loader = `// Resolve latest_version per rule: 所有测试均使用最新版本进行
+const catalog = await (await fetch("assets/catalog.json")).json();
+const entry = catalog.assets.find(a => a.asset_id === "${asset.asset_id}");
+const meta = await (await fetch(entry.latest_metadata)).json(); // -> ${asset.latest_version}`;
+    const raw = JSON.stringify(m, null, 2);
+    panel.innerHTML =
+      `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <button class="btn" id="copyLoader" type="button">Copy Loader Snippet</button>
+        <button class="btn" id="copyJson" type="button">Copy ${m.version} JSON</button>
+      </div>` +
+      `<pre class="mono">${loader.replace(/</g, '&lt;')}</pre>` +
+      `<pre class="mono">${raw.replace(/</g, '&lt;')}</pre>`;
+    document.getElementById('copyLoader').onclick = () => copyText(loader, 'loader snippet');
+    document.getElementById('copyJson').onclick = () => copyText(raw, `${m.version} JSON`);
+  }
+}
+
+function renderAll() {
+  initSelection();
+  renderSidebar();
+  renderStage();
+  renderDetail();
+}
+
+document.getElementById('searchInput').addEventListener('input', (e) => {
+  state.search = e.target.value;
+  renderSidebar();
+});
+document.getElementById('uvSlider').addEventListener('input', (e) => {
+  state.uv = Number(e.target.value);
+  document.getElementById('uvReadout').textContent = `${state.uv}%`;
+  renderStage();
+});
+document.querySelectorAll('[data-uv]').forEach((b) => {
+  b.onclick = () => {
+    state.uv = Number(b.dataset.uv);
+    document.getElementById('uvSlider').value = String(state.uv);
+    document.getElementById('uvReadout').textContent = `${state.uv}%`;
+    renderStage();
+  };
+});
+document.getElementById('themeToggle').onclick = () => {
+  document.body.classList.toggle('light');
+};
+
+renderAll();
+</script>
+</body>
+</html>

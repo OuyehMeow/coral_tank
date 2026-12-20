@@ -1,0 +1,250 @@
+{
+  "schema_version": "1.1",
+  "asset_id": "frag_disc_5cm",
+  "version": "r2",
+  "status": "latest",
+  "created_at": "2026-12-20",
+  "revision_notes": "Option B: world Z-axis tilted 15 deg left (-X) and 30 deg forward (+Y), ray-cast through the standard 26.74 deg tank camera (48x48 px). Supersedes archived r1 for all testing.",
+  "display_name": "Coral Frag Disc (5 cm, Weathered)",
+  "display_name_zh": "幼年珊瑚培育圆饼基质（5cm 磨损灰白）",
+  "category": "substrates",
+  "material": "porous_aragonite_ceramic",
+  "condition": "weathered_worn_grayish_white",
+  "description": "Circular ~5 cm diameter by ~2 cm thick weathered grayish-white aragonite/ceramic propagation disc tilted 15 deg left and 30 deg forward in world space inside the 26.74 deg tank camera (Option B). Ships with 3 worn/chipped variants, dual-layer UV masks, and externally controllable mountable-surface affine projection + pixel masks.",
+  "physical": {
+    "diameter_cm": 5.0,
+    "thickness_cm": 2.0,
+    "shape": "cylinder_disc",
+    "pixels_per_cm": 8
+  },
+  "orientation_world": {
+    "tilt_left_deg": 15.0,
+    "tilt_forward_deg": 30.0,
+    "normal_world": [
+      -0.22414,
+      0.5,
+      0.83652
+    ],
+    "u_axis_world": [
+      0.96593,
+      0.0,
+      0.25882
+    ],
+    "v_axis_world": [
+      0.12941,
+      0.86603,
+      -0.48296
+    ]
+  },
+  "projection": {
+    "style": "2.5d_front_elevated_aquarium_world_tilted",
+    "top_ellipse_aspect": 0.823,
+    "camera_elevation_deg": 26.74,
+    "effective_forward_pitch_deg": 55.38,
+    "screen_z_left_tilt_deg": 23.23,
+    "wall_foreshortening": 0.568,
+    "key_light_direction": "top_left",
+    "baked_floor_shadow": false
+  },
+  "sprite": {
+    "canvas_px": [
+      48,
+      48
+    ],
+    "visible_bounds_px": {
+      "x": 3,
+      "y": 3,
+      "w": 42,
+      "h": 42
+    },
+    "resampling": "nearest",
+    "alpha_mode": "binary_0_255"
+  },
+  "pivots": {
+    "base_center_px": [
+      25.29,
+      27.68
+    ],
+    "top_center_px": [
+      21.71,
+      19.32
+    ],
+    "bottom_edge_px": [
+      23.0,
+      44.0
+    ],
+    "z_axis_screen_dir": [
+      -0.3945,
+      -0.9189
+    ],
+    "notes": "Use base_center_px for 2.5D rack/rock snapping and Y-depth sorting. Use top_center_px for top-plane mounting origin and z_axis_screen_dir for normal-biased coral growth."
+  },
+  "footprint": {
+    "type": "projected_cylinder_base",
+    "cx_px": 25.29,
+    "cy_px": 27.68,
+    "rx_px": 19.5,
+    "ry_px": 16.05,
+    "radius_cm": 2.5
+  },
+  "mountable_surface": {
+    "anchor_control": "external",
+    "surface_plane": "top_ellipse",
+    "normal_world": [
+      -0.22414,
+      0.5,
+      0.83652
+    ],
+    "top_face_projection_px": {
+      "center_px": [
+        21.71,
+        19.32
+      ],
+      "u_axis_px": [
+        18.84,
+        -4.51
+      ],
+      "v_axis_px": [
+        2.52,
+        16.01
+      ],
+      "radius_px": 19.5,
+      "safe_radius_px": 15.5,
+      "safe_scale": 0.7949,
+      "formula_px": "x = cx + u * u_axis_px[0] + v * v_axis_px[0]; y = cy + u * u_axis_px[1] + v * v_axis_px[1]"
+    },
+    "uv_mapping": {
+      "domain": "u^2 + v^2 <= 1.0 (disc local top plane; u right-up, v forward-down-right)",
+      "formula_px": "x = cx + u * u_axis_px[0] + v * v_axis_px[0]; y = cy + u * u_axis_px[1] + v * v_axis_px[1]",
+      "formula_cm": "u = dx_cm / 2.5; v = dy_cm / 2.5"
+    },
+    "suggested_default_px": [
+      21.71,
+      19.32
+    ],
+    "mask_convention": "RGBA #FFFFFF (alpha=255) marks intact bevel-inset mountable pixels; alpha=0 marks excluded bevel, rim chip, hairline crack, side wall, or empty space."
+  },
+  "uv_fluorescence": {
+    "dual_layer_enabled": true,
+    "has_emission": false,
+    "actinic_albedo_reflectance": 0.55,
+    "notes": "Bare weathered aragonite/ceramic does not biofluoresce. Blank transparent *_emission.png masks are shipped so shaders bind albedo+emission uniformly without branching."
+  },
+  "palette": [
+    {
+      "key": "C0",
+      "hex": "#DFDDD4",
+      "role": "Peak highlight / fresh chip edge catchlight"
+    },
+    {
+      "key": "C1",
+      "hex": "#CECCC2",
+      "role": "Sunlit top-left surface & bright front-bevel ridge"
+    },
+    {
+      "key": "C2",
+      "hex": "#BDBCB2",
+      "role": "Primary top face chalky grayish-white light midtone"
+    },
+    {
+      "key": "C3",
+      "hex": "#AAA99F",
+      "role": "Primary top face midtone & sunlit cylinder side"
+    },
+    {
+      "key": "C4",
+      "hex": "#96968D",
+      "role": "Worn top scuffs & cylinder mid-left"
+    },
+    {
+      "key": "C5",
+      "hex": "#82847D",
+      "role": "Cylinder mid-right & shallow abrasion troughs"
+    },
+    {
+      "key": "C6",
+      "hex": "#6E726D",
+      "role": "Cylinder shadow right, pore interiors, upper-left soft outline"
+    },
+    {
+      "key": "C7",
+      "hex": "#595E5C",
+      "role": "Deep cylinder shadow, deeper pits, upper-right/left outline"
+    },
+    {
+      "key": "C8",
+      "hex": "#444A4B",
+      "role": "Deep underside crevice shadow & mid outline"
+    },
+    {
+      "key": "C9",
+      "hex": "#31373A",
+      "role": "Darkest bottom/bottom-right selective outline & deep notch"
+    },
+    {
+      "key": "P1",
+      "hex": "#9C9A8B",
+      "role": "Faint warm calcified mineral stain in worn dips"
+    },
+    {
+      "key": "P2",
+      "hex": "#777B72",
+      "role": "Faint cool saltwater patina near bottom skirt"
+    }
+  ],
+  "variants": [
+    {
+      "id": "v01",
+      "name": "standard_weathered",
+      "description": "Front-right upper rim chip, subtle back-left wear, diagonal top abrasion scuff, 5 micro-pits, light lower patina.",
+      "weight": 0.5,
+      "albedo": "frag_disc_5cm_v01.png",
+      "emission": "frag_disc_5cm_v01_emission.png",
+      "mount_mask": "frag_disc_5cm_v01_mount_mask.png",
+      "mount_area_px": 617,
+      "opaque_area_px": 1342,
+      "visible_bounds_px": {
+        "x": 3,
+        "y": 3,
+        "w": 42,
+        "h": 42
+      }
+    },
+    {
+      "id": "v02",
+      "name": "chipped_cracked",
+      "description": "Distinct front-left rim chip, bottom-right base notch, curved right-center hairline crack, horizontal side wear band.",
+      "weight": 0.3,
+      "albedo": "frag_disc_5cm_v02.png",
+      "emission": "frag_disc_5cm_v02_emission.png",
+      "mount_mask": "frag_disc_5cm_v02_mount_mask.png",
+      "mount_area_px": 579,
+      "opaque_area_px": 1340,
+      "visible_bounds_px": {
+        "x": 3,
+        "y": 3,
+        "w": 42,
+        "h": 42
+      }
+    },
+    {
+      "id": "v03",
+      "name": "heavily_eroded",
+      "description": "Softened eroded bevel, concave center-left abrasion hollow, 9 top aragonite pores, meandering side erosion channels, richer skirt patina.",
+      "weight": 0.2,
+      "albedo": "frag_disc_5cm_v03.png",
+      "emission": "frag_disc_5cm_v03_emission.png",
+      "mount_mask": "frag_disc_5cm_v03_mount_mask.png",
+      "mount_area_px": 618,
+      "opaque_area_px": 1340,
+      "visible_bounds_px": {
+        "x": 3,
+        "y": 3,
+        "w": 42,
+        "h": 42
+      }
+    }
+  ],
+  "preview_sheet": "preview_sheet.png",
+  "generator": "tools/assets/build_frag_disc_5cm.py"
+}

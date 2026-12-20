@@ -1,7 +1,9 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "project": "coral_tank",
   "pixels_per_cm": 8,
+  "testing_policy": "所有测试均使用最新版本进行 (All tests MUST resolve and run against latest_version).",
+  "gallery": "gallery/index.html",
   "projection": {
     "style": "2.5d_front_elevated_aquarium",
     "top_ellipse_aspect": 0.45,
@@ -17,10 +19,13 @@
       "category": "substrates",
       "display_name": "Coral Frag Disc (5 cm, Weathered)",
       "display_name_zh": "幼年珊瑚培育圆饼基质（5cm 磨损灰白）",
-      "metadata": "assets/substrates/frag_disc_5cm/frag_disc_5cm.json",
+      "latest_version": "r2",
+      "versions": ["r1", "r2"],
+      "manifest": "assets/substrates/frag_disc_5cm/frag_disc_5cm.json",
+      "latest_metadata": "assets/substrates/frag_disc_5cm/versions/r2/frag_disc_5cm.json",
       "readme": "assets/substrates/frag_disc_5cm/README.md",
-      "preview_sheet": "assets/substrates/frag_disc_5cm/preview_sheet.png",
-      "canvas_px": [48, 40],
+      "preview_sheet": "assets/substrates/frag_disc_5cm/versions/r2/preview_sheet.png",
+      "canvas_px": [48, 48],
       "physical_cm": {
         "diameter_cm": 5.0,
         "thickness_cm": 2.0
@@ -28,7 +33,25 @@
       "variants_count": 3,
       "dual_layer_uv": true,
       "has_emission": false,
-      "mountable_surface_control": "external"
+      "mountable_surface_control": "external",
+      "version_entries": [
+        {
+          "version": "r1",
+          "status": "archived",
+          "metadata": "assets/substrates/frag_disc_5cm/versions/r1/frag_disc_5cm.json",
+          "preview_sheet": "assets/substrates/frag_disc_5cm/versions/r1/preview_sheet.png",
+          "canvas_px": [48, 40],
+          "orientation_world": {"tilt_left_deg": 0.0, "tilt_forward_deg": 0.0}
+        },
+        {
+          "version": "r2",
+          "status": "latest",
+          "metadata": "assets/substrates/frag_disc_5cm/versions/r2/frag_disc_5cm.json",
+          "preview_sheet": "assets/substrates/frag_disc_5cm/versions/r2/preview_sheet.png",
+          "canvas_px": [48, 48],
+          "orientation_world": {"tilt_left_deg": 15.0, "tilt_forward_deg": 30.0}
+        }
+      ]
     }
   ]
 }

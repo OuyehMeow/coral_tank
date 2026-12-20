@@ -1,122 +1,105 @@
 # `frag_disc_5cm` — 幼年珊瑚培育圆饼基质（5 cm × 2 cm 磨损灰白）
 
-![frag_disc_5cm preview sheet](preview_sheet.png)
+> **Testing Rule（所有测试均使用最新版本进行）**: All tests, shader checks, and default engine loaders **MUST** target `latest_version` (`r2`, resolved via [`frag_disc_5cm.json`](frag_disc_5cm.json) or [`assets/catalog.json`](../../catalog.json)). Revision `r1` is preserved strictly for archival/comparison.
 
-## 1. Asset Overview
+![frag_disc_5cm r2 preview sheet](versions/r2/preview_sheet.png)
+
+## 1. Version History
+
+| Revision | Status | Orientation (World Z) | Camera Projection | Canvas / BBox | `mount_mask` (`v01 / v02 / v03`) | Folder |
+| --- | --- | --- | --- | --- | --- | --- |
+| **`r2`** | **`latest`** | `15° left`, `30° forward` (Option B) | `26.74°` tank cam → `55.38°` fwd, `23.23°` screen left, aspect `0.823` | `48×48` / `42×42 px` | `617 / 579 / 618 px` | [`versions/r2/`](versions/r2/) |
+| `r1` | `archived` | `0° left`, `0° forward` (upright) | `26.74°` tank cam → `26.74°` fwd, `0.0°` screen left, aspect `0.450` | `48×40` / `40×33 px` | `313 / 277 / 320 px` | [`versions/r1/`](versions/r1/) |
+
+---
+
+## 2. Latest Revision Overview (`r2`)
 
 | Field | Value |
 | --- | --- |
 | Asset ID | `frag_disc_5cm` |
-| Category | `substrates` |
-| Material | Porous aragonite / ceramic (`porous_aragonite_ceramic`) |
-| Condition | Weathered, worn grayish-white (`weathered_worn_grayish_white`) |
-| Physical Size | `5.0 cm` diameter × `2.0 cm` thickness |
-| Scale | `8 px/cm` (`1 px = 1.25 mm`) |
-| Projection | 2.5D front-elevated aquarium (`top_ellipse_aspect = 0.45`, elevation `26.74°`, wall foreshortening `0.893`, top-left key light) |
-| Canvas Size | `48 × 40 px` (no baked floor cast shadow) |
-| Visible Bounds | `x: 4, y: 3, w: 40, h: 33 px` |
-| Alpha / Scaling | Strict binary alpha (`0 | 255`), nearest-neighbor only |
-| UV Biofluorescence | Dual-layer compliant (`has_emission: false`, blank transparent emission masks, `actinic_albedo_reflectance: 0.55`) |
-| Planting Anchor Control | **External** (`anchor_control: "external"` — controlled by caller systems via `mountable_surface` & `mount_mask`) |
+| Manifest | [`frag_disc_5cm.json`](frag_disc_5cm.json) → `latest_version: "r2"` |
+| Canonical Metadata | [`versions/r2/frag_disc_5cm.json`](versions/r2/frag_disc_5cm.json) |
+| Material / Condition | Porous aragonite / ceramic, weathered worn grayish-white |
+| Physical Size | `5.0 cm` diameter × `2.0 cm` thickness (`8 px/cm`, `1 px = 1.25 mm`) |
+| Alpha / Scaling | Strict binary alpha (`0 \| 255`), nearest-neighbor only, zero baked floor shadow |
+| UV Biofluorescence | Dual-layer compliant (`has_emission: false`, blank `*_emission.png`, `actinic_albedo_reflectance: 0.55`) |
+| Mountable Surface | External control (`anchor_control: "external"`), unified affine `top_face_projection_px` + chipped-aware `mount_mask` |
 
-See [../../ASSET_SPEC.md](../../ASSET_SPEC.md) for the repository-wide rendering and shader contract.
+See [../../ASSET_SPEC.md](../../ASSET_SPEC.md) (`v1.1`) for full project-wide rules and [../../../gallery/index.html](../../../gallery/index.html) for the interactive browser showcase.
 
 ---
 
-## 2. File Manifest
+## 3. Pivots & Sorting (`r2`)
 
-| File | Description |
-| --- | --- |
-| `frag_disc_5cm.json` | Canonical machine-readable metadata (dimensions, pivots, palette, UV config, `mountable_surface`, variant weights) |
-| `frag_disc_5cm_v01.png` | `standard_weathered` daylight albedo (`48×40`, weight `0.50`) — front-right rim chip, back-left nibble, soft diagonal wear, 5 micro-pits |
-| `frag_disc_5cm_v01_emission.png` | `v01` UV emission mask (`48×40`, all-transparent) |
-| `frag_disc_5cm_v01_mount_mask.png` | `v01` intact top mountable mask (`48×40`, `#FFFFFF` binary alpha, `313 px`) |
-| `frag_disc_5cm_v02.png` | `chipped_cracked` daylight albedo (`48×40`, weight `0.30`) — front-left rim chip, bottom-right notch, curved right-center hairline crack, mid-side wear band |
-| `frag_disc_5cm_v02_emission.png` | `v02` UV emission mask (`48×40`, all-transparent) |
-| `frag_disc_5cm_v02_mount_mask.png` | `v02` intact top mountable mask (`48×40`, `#FFFFFF` binary alpha, `277 px`; automatically excludes hairline crack & rim chips) |
-| `frag_disc_5cm_v03.png` | `heavily_eroded` daylight albedo (`48×40`, weight `0.20`) — softened bevel, concave center-left wear patch, denser aragonite pitting, richer lower patina |
-| `frag_disc_5cm_v03_emission.png` | `v03` UV emission mask (`48×40`, all-transparent) |
-| `frag_disc_5cm_v03_mount_mask.png` | `v03` intact top mountable mask (`48×40`, `#FFFFFF` binary alpha, `320 px`) |
-| `preview_sheet.png` | 8× nearest-neighbor review sheet (dark reef water, aragonite sand, 420 nm actinic simulation, `mount_mask` & pivots overlay, 1× native strip, scale bar, 12-color palette) |
+- **`base_center_px`**: bottom-plane center (`[25.29, 27.68]` approx. — read exact value from metadata JSON). Use for 2.5D rack/rock snapping and Y-depth sorting.
+- **`top_center_px`**: top mountable-plane center. Use as origin for external `(u, v)` coral placement.
+- **`bottom_edge_px`**: lowest visible pixel center for flat-baseline checks.
+- **`z_axis_screen_dir`**: unit 2D screen direction of local `+Z` normal for growth biasing and debug arrows.
 
 ---
 
-## 3. Placement Pivots & Sorting
+## 4. Unified External Planting Anchor Control (Works for `r1` and `r2`)
 
-Sprite-local coordinates use `(0, 0)` at the top-left corner:
-
-- **`base_center_px`: `[23.5, 26.0]`** — center of the bottom contact ellipse. Use this pivot to snap the disc onto frag racks / sand grids and to compute **2.5D Y-depth sorting**.
-- **`bottom_edge_px`: `[23.5, 35.0]`** — lowest visible front rim pixel center. Use this only when aligning flush to a front shelf line or ruler baseline.
-- **Shadowing**: No drop shadow is baked into the PNGs so the same sprite works on sand, live rock, bare glass, or perforated egg-crate frag racks. Render a separate soft/dithered elliptical shadow beneath `base_center_px` when grounded.
-
----
-
-## 4. External Planting Anchor Control (`mountable_surface`)
-
-By design, **`frag_disc_5cm` does NOT lock a single hardcoded coral planting anchor**. Fragging, placement, colony growth, and encrustation systems retain full external control (`anchor_control: "external"`).
-
-- **Full top ellipse**: `cx = 23.5, cy = 12.0, rx = 19.5, ry = 9.0`
-- **Safe mount ellipse**: `cx = 23.5, cy = 12.0, rx = 15.5, ry = 6.6` (bevel-inset so small frags do not overhang the edge)
-- **Fallback default**: `suggested_default_px = [23.5, 12.0]` (use only when a caller does not specify coordinates)
-- **Variant masks**: `frag_disc_5cm_v0X_mount_mask.png` encodes exact intact pixels (`RGBA #FFFFFF`, `α = 255`), automatically excluding rim chips, bevels, and `v02`'s hairline crack.
-
-### Example Integration (JavaScript / TypeScript)
+Both `r1` (upright) and `r2` (world-tilted Option B) expose `mountable_surface.top_face_projection_px`:
 
 ```ts
-interface MountSurface {
-  safe_mount_ellipse_px: { cx: number; cy: number; rx: number; ry: number };
+interface TopFaceProjection {
+  center_px: [number, number];
+  u_axis_px: [number, number];
+  v_axis_px: [number, number];
+  radius_px: number;
+  safe_radius_px: number;
+  safe_scale: number;
 }
 
 /**
- * Resolve an externally supplied normalized offset (u, v) where u^2 + v^2 <= 1
- * into sprite-local pixels and validate against the variant's mount_mask alpha.
+ * Forward map normalized disc-local (u, v) where u^2 + v^2 <= safe_scale^2
+ * into sprite-local pixels and check against the active revision's mount_mask.
  */
 function resolveFragMountPx(
-  meta: { physical: { pixels_per_cm: number }; projection: { top_ellipse_aspect: number }; mountable_surface: MountSurface },
+  proj: TopFaceProjection,
   maskAlphaAt: (x: number, y: number) => number,
-  opts: { u?: number; v?: number; dxCm?: number; dyCm?: number }
+  u: number,
+  v: number
 ): { x: number; y: number; valid: boolean } {
-  const { cx, cy, rx, ry } = meta.mountable_surface.safe_mount_ellipse_px;
-  const x = opts.dxCm !== undefined
-    ? cx + opts.dxCm * meta.physical.pixels_per_cm
-    : cx + (opts.u ?? 0) * rx;
-  const y = opts.dyCm !== undefined
-    ? cy + opts.dyCm * meta.physical.pixels_per_cm * meta.projection.top_ellipse_aspect
-    : cy + (opts.v ?? 0) * ry;
-
+  const x = proj.center_px[0] + u * proj.u_axis_px[0] + v * proj.v_axis_px[0];
+  const y = proj.center_px[1] + u * proj.u_axis_px[1] + v * proj.v_axis_px[1];
   const ix = Math.floor(x);
   const iy = Math.floor(y);
   return { x: ix, y: iy, valid: maskAlphaAt(ix, iy) === 255 };
 }
+
+/**
+ * Inverse map a sprite-local click (x, y) back to disc-local (u, v) and cm offsets.
+ */
+function pixelToMountUV(proj: TopFaceProjection, x: number, y: number) {
+  const [cx, cy] = proj.center_px;
+  const [ux, uy] = proj.u_axis_px;
+  const [vx, vy] = proj.v_axis_px;
+  const dx = x - cx;
+  const dy = y - cy;
+  const det = ux * vy - vx * uy;
+  const u = (dx * vy - vx * dy) / det;
+  const v = (ux * dy - dx * uy) / det;
+  return { u, v, dxCm: u * 2.5, dyCm: v * 2.5, insideSafe: u * u + v * v <= proj.safe_scale ** 2 };
+}
 ```
 
-If `valid === false` (e.g., an external placement hits `v02`'s hairline crack), nudge or nearest-search inside `mount_mask` pixels with `alpha === 255`.
+If `valid === false` (e.g., landing on `v02`'s curved hairline crack or a rim chip), clamp or nearest-search inside `mount_mask` pixels with `alpha === 255`.
 
 ---
 
-## 5. UV Biofluorescence Shader Notes
+## 5. Variants (`v01`–`v03`) & Rebuild
 
-Bare weathered aragonite/ceramic does not biofluoresce under 420 nm actinic light. Every variant ships an all-transparent `*_emission.png` mask so renderers always bind both textures uniformly:
+- `v01` (`standard_weathered`, weight `0.50`): front-right rim chip, diagonal top scuff, 5 micro-pits.
+- `v02` (`chipped_cracked`, weight `0.30`): front-left rim chip, bottom-right base notch, curved hairline fracture (excluded from `mount_mask`), horizontal side wear band.
+- `v03` (`heavily_eroded`, weight `0.20`): softened bevel, concave center-left wear hollow, 9 top pores, meandering side erosion channels, richer skirt patina.
 
-```text
-final_rgb = albedo_rgb * mix(daylight_tint, actinic_tint * 0.55, uv_factor)
-          + emission_rgb * emission_alpha * uv_factor * emission_intensity
-```
-
-Because `emission_alpha == 0` everywhere on bare discs, juvenile corals mounted on top with active emission masks stand out vividly against the cool slate-blue matte base.
-
----
-
-## 6. Variant Selection & Regeneration
-
-Recommended spawn weights (weighted random or seeded per frag):
-- `v01` (`standard_weathered`): `50%`
-- `v02` (`chipped_cracked`): `30%`
-- `v03` (`heavily_eroded`): `20%`
-
-Regenerate deterministically and verify against the project spec:
+Regenerate `r2`, rebuild the browser showcase, and verify strictly against `latest_version`:
 
 ```bash
 python3 tools/assets/build_frag_disc_5cm.py
-python3 tools/assets/validate_assets.py
+python3 tools/assets/build_gallery.py
+python3 tools/assets/validate_assets.py --check-determinism
 ```

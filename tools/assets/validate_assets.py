@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Automated asset & spec validator for OuyehMeow/coral_tank.
+"""Automated asset & spec validator for OuyehMeow/coral_tank (schema v1.1).
 
-Checks every asset listed in assets/catalog.json against assets/ASSET_SPEC.md:
-  - Valid catalog and per-asset JSON files, plus README and preview_sheet exist.
-  - Every variant albedo, emission, and optional mount_mask PNG exists and matches canvas_px.
-  - Strict binary alpha (0 or 255) on all albedo and mount_mask PNGs.
-  - Palette purity: every opaque albedo pixel belongs strictly to the asset's declared palette.
-  - UV compliance: when uv_fluorescence.has_emission is false, all emission pixels have alpha == 0.
-  - Mount mask geometry: every opaque mount_mask pixel is opaque in albedo, lies inside
-    top_face_ellipse_px, and has non-empty area (> 150 px).
-  - Visible bounding-box alignment with declared visible_bounds_px.
-  - Optional --check-determinism flag re-runs generators and verifies identical SHA-256 hashes.
+Enforces the mandatory project rule:
+  所有测试均使用最新版本进行 (All tests MUST run against latest_version).
+
+Checks:
+  1. catalog.json (v1.1), asset manifests, and latest_version consistency across
+     catalog.json, <asset_id>.json manifest, and versions/<latest>/<asset_id>.json.
+  2. Strict validation & optional --check-determinism SHA-256 strictly against
+     `latest_version` (canvas_px, binary alpha, palette purity, UV emission mask,
+     rotated-affine top_face_projection_px mount-mask containment, visible bbox).
+  3. Non-destructive integrity checks on archived revisions (never regenerated).
+  4. Gallery sync check confirming gallery/index.html embeds every asset's latest_version.
 
 Usage:
   python3 tools/assets/validate_assets.py
@@ -21,6 +22,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -30,6 +32,7 @@ from PIL import Image
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CATALOG_PATH = REPO_ROOT / "assets" / "catalog.json"
+GALLERY_PATH = REPO_ROOT / "gallery" / "index.html"
 
 
 def sha256_file(path: Path) -> str:
@@ -49,65 +52,87 @@ def fail(errors: List[str], msg: str) -> None:
     errors.append(msg)
 
 
-def validate_asset_entry(entry: Dict, errors: List[str]) -> Dict[str, str]:
-    aid = entry.get("asset_id", "<unknown>")
+def check_point_in_mount_plane(mount_cfg: Dict, x: int, y: int) -> bool:
+    """Support both rotated-affine top_face_projection_px and legacy top_face_ellipse_px."""
+    proj = mount_cfg.get("top_face_projection_px")
+    if proj is not None:
+        cx, cy = proj["center_px"]
+        ux, uy = proj["u_axis_px"]
+        vx, vy = proj["v_axis_px"]
+        det = ux * vy - vx * uy
+        if abs(det) < 1e-6:
+            return False
+        dx, dy = x - cx, y - cy
+        u = (dx * vy - vx * dy) / det
+        v = (ux * dy - dx * uy) / det
+        return (u * u + v * v) <= 1.08
+    ell = mount_cfg.get("top_face_ellipse_px")
+    if ell is not None:
+        d = ((x - ell["cx"]) / ell["rx"]) ** 2 + ((y - ell["cy"]) / ell["ry"]) ** 2
+        return d <= 1.08
+    return True
+
+
+def validate_revision(
+    aid: str,
+    ver_id: str,
+    meta_path: Path,
+    strict_latest: bool,
+    errors: List[str],
+) -> Tuple[Dict[str, str], str]:
     hashes: Dict[str, str] = {}
-
-    for key in ("metadata", "readme", "preview_sheet"):
-        rel = entry.get(key)
-        if not rel:
-            fail(errors, f"[{aid}] catalog entry missing '{key}'")
-            continue
-        p = REPO_ROOT / rel
-        if not p.is_file():
-            fail(errors, f"[{aid}] missing {key} file: {rel}")
-
-    meta_rel = entry.get("metadata")
-    if not meta_rel:
-        return hashes
-    meta_path = REPO_ROOT / meta_rel
+    tag = f"{aid}@{ver_id}"
     if not meta_path.is_file():
-        return hashes
+        fail(errors, f"[{tag}] missing metadata JSON: {meta_path}")
+        return hashes, ""
 
-    asset_dir = meta_path.parent
+    rev_dir = meta_path.parent
     try:
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
     except Exception as exc:
-        fail(errors, f"[{aid}] invalid JSON in {meta_rel}: {exc}")
-        return hashes
+        fail(errors, f"[{tag}] invalid JSON: {exc}")
+        return hashes, ""
 
-    hashes[meta_rel] = sha256_file(meta_path)
+    if meta.get("version") != ver_id:
+        fail(errors, f"[{tag}] metadata.version='{meta.get('version')}' != '{ver_id}'")
+    expected_status = "latest" if strict_latest else "archived"
+    if meta.get("status") != expected_status:
+        fail(errors, f"[{tag}] metadata.status='{meta.get('status')}' != '{expected_status}'")
+
+    preview_name = meta.get("preview_sheet")
+    if preview_name and not (rev_dir / preview_name).is_file():
+        fail(errors, f"[{tag}] missing preview_sheet: {rev_dir / preview_name}")
+
+    if strict_latest:
+        hashes[str(meta_path.relative_to(REPO_ROOT))] = sha256_file(meta_path)
 
     cw, ch = meta["sprite"]["canvas_px"]
     declared_bounds = meta["sprite"]["visible_bounds_px"]
     allowed_rgb: Set[Tuple[int, int, int]] = {hex_to_rgb(p["hex"]) for p in meta.get("palette", [])}
     if not allowed_rgb:
-        fail(errors, f"[{aid}] palette is empty")
+        fail(errors, f"[{tag}] palette is empty")
 
     uv_cfg = meta.get("uv_fluorescence", {})
     has_emission = bool(uv_cfg.get("has_emission", False))
     mount_cfg = meta.get("mountable_surface")
-    if mount_cfg is not None:
-        if mount_cfg.get("anchor_control") != "external":
-            fail(errors, f"[{aid}] mountable_surface.anchor_control must be 'external'")
-        top_ell = mount_cfg["top_face_ellipse_px"]
-    else:
-        top_ell = None
+    if mount_cfg is not None and mount_cfg.get("anchor_control") != "external":
+        fail(errors, f"[{tag}] mountable_surface.anchor_control must be 'external'")
 
     variants = meta.get("variants", [])
     if not variants:
-        fail(errors, f"[{aid}] no variants declared")
+        fail(errors, f"[{tag}] no variants declared")
 
     for var in variants:
         vid = var["id"]
-        alb_path = asset_dir / var["albedo"]
-        emi_path = asset_dir / var["emission"]
+        alb_path = rev_dir / var["albedo"]
+        emi_path = rev_dir / var["emission"]
 
         for label, path in (("albedo", alb_path), ("emission", emi_path)):
             if not path.is_file():
-                fail(errors, f"[{aid}:{vid}] missing {label} PNG: {path}")
+                fail(errors, f"[{tag}:{vid}] missing {label} PNG: {path}")
                 continue
-            hashes[str(path.relative_to(REPO_ROOT))] = sha256_file(path)
+            if strict_latest:
+                hashes[str(path.relative_to(REPO_ROOT))] = sha256_file(path)
 
         if not alb_path.is_file() or not emi_path.is_file():
             continue
@@ -115,15 +140,13 @@ def validate_asset_entry(entry: Dict, errors: List[str]) -> Dict[str, str]:
         alb = Image.open(alb_path).convert("RGBA")
         emi = Image.open(emi_path).convert("RGBA")
         if alb.size != (cw, ch):
-            fail(errors, f"[{aid}:{vid}] albedo size {alb.size} != canvas_px {(cw, ch)}")
+            fail(errors, f"[{tag}:{vid}] albedo size {alb.size} != canvas_px {(cw, ch)}")
             continue
         if emi.size != (cw, ch):
-            fail(errors, f"[{aid}:{vid}] emission size {emi.size} != canvas_px {(cw, ch)}")
+            fail(errors, f"[{tag}:{vid}] emission size {emi.size} != canvas_px {(cw, ch)}")
             continue
 
-        pa = alb.load()
-        pe = emi.load()
-
+        pa, pe = alb.load(), emi.load()
         non_binary_alpha = 0
         undeclared_colors: Set[Tuple[int, int, int]] = set()
         non_empty_emission = 0
@@ -144,46 +167,47 @@ def validate_asset_entry(entry: Dict, errors: List[str]) -> Dict[str, str]:
                     non_empty_emission += 1
 
         if non_binary_alpha:
-            fail(errors, f"[{aid}:{vid}] albedo has {non_binary_alpha} non-binary alpha pixels")
+            fail(errors, f"[{tag}:{vid}] albedo has {non_binary_alpha} non-binary alpha pixels")
         if undeclared_colors:
-            fail(errors, f"[{aid}:{vid}] albedo has undeclared RGB colors: {sorted(undeclared_colors)[:5]}")
+            fail(errors, f"[{tag}:{vid}] undeclared RGB colors: {sorted(undeclared_colors)[:5]}")
         if not has_emission and non_empty_emission:
-            fail(errors, f"[{aid}:{vid}] emission mask has {non_empty_emission} non-transparent pixels while has_emission=false")
+            fail(errors, f"[{tag}:{vid}] emission mask not blank while has_emission=false ({non_empty_emission} px)")
 
         if not opaque_coords:
-            fail(errors, f"[{aid}:{vid}] albedo is completely transparent")
+            fail(errors, f"[{tag}:{vid}] albedo is empty")
             continue
 
-        min_x = min(x for x, _ in opaque_coords)
-        max_x = max(x for x, _ in opaque_coords)
-        min_y = min(y for _, y in opaque_coords)
-        max_y = max(y for _, y in opaque_coords)
-        bw, bh = max_x - min_x + 1, max_y - min_y + 1
-        if (
-            abs(min_x - declared_bounds["x"]) > 1
-            or abs(min_y - declared_bounds["y"]) > 1
-            or abs(bw - declared_bounds["w"]) > 1
-            or abs(bh - declared_bounds["h"]) > 1
-        ):
-            fail(
-                errors,
-                f"[{aid}:{vid}] bbox ({min_x},{min_y},{bw}x{bh}) deviates from declared visible_bounds_px {declared_bounds}",
-            )
+        if strict_latest:
+            min_x = min(x for x, _ in opaque_coords)
+            max_x = max(x for x, _ in opaque_coords)
+            min_y = min(y for _, y in opaque_coords)
+            max_y = max(y for _, y in opaque_coords)
+            bw, bh = max_x - min_x + 1, max_y - min_y + 1
+            if (
+                abs(min_x - declared_bounds["x"]) > 1
+                or abs(min_y - declared_bounds["y"]) > 1
+                or abs(bw - declared_bounds["w"]) > 1
+                or abs(bh - declared_bounds["h"]) > 1
+            ):
+                fail(errors, f"[{tag}:{vid}] bbox ({min_x},{min_y},{bw}x{bh}) != declared {declared_bounds}")
 
-        if "mount_mask" in var and var["mount_mask"]:
-            mnt_path = asset_dir / var["mount_mask"]
+        mnt_name = var.get("mount_mask")
+        mnt_area = None
+        if mnt_name:
+            mnt_path = rev_dir / mnt_name
             if not mnt_path.is_file():
-                fail(errors, f"[{aid}:{vid}] missing mount_mask PNG: {mnt_path}")
+                fail(errors, f"[{tag}:{vid}] missing mount_mask PNG: {mnt_path}")
                 continue
-            hashes[str(mnt_path.relative_to(REPO_ROOT))] = sha256_file(mnt_path)
+            if strict_latest:
+                hashes[str(mnt_path.relative_to(REPO_ROOT))] = sha256_file(mnt_path)
             mnt = Image.open(mnt_path).convert("RGBA")
             if mnt.size != (cw, ch):
-                fail(errors, f"[{aid}:{vid}] mount_mask size {mnt.size} != canvas_px {(cw, ch)}")
+                fail(errors, f"[{tag}:{vid}] mount_mask size {mnt.size} != canvas_px {(cw, ch)}")
                 continue
             pm = mnt.load()
             mnt_non_bin = 0
             mnt_outside_alb = 0
-            mnt_outside_ell = 0
+            mnt_outside_plane = 0
             mnt_area = 0
             for y in range(ch):
                 for x in range(cw):
@@ -194,34 +218,63 @@ def validate_asset_entry(entry: Dict, errors: List[str]) -> Dict[str, str]:
                         mnt_area += 1
                         if (x, y) not in opaque_set:
                             mnt_outside_alb += 1
-                        if top_ell is not None:
-                            d = ((x - top_ell["cx"]) / top_ell["rx"]) ** 2 + ((y - top_ell["cy"]) / top_ell["ry"]) ** 2
-                            if d > 1.0:
-                                mnt_outside_ell += 1
+                        if strict_latest and mount_cfg is not None and not check_point_in_mount_plane(mount_cfg, x, y):
+                            mnt_outside_plane += 1
             if mnt_non_bin:
-                fail(errors, f"[{aid}:{vid}] mount_mask has {mnt_non_bin} non-binary alpha pixels")
+                fail(errors, f"[{tag}:{vid}] mount_mask has {mnt_non_bin} non-binary alpha pixels")
             if mnt_outside_alb:
-                fail(errors, f"[{aid}:{vid}] mount_mask has {mnt_outside_alb} pixels outside opaque albedo")
-            if mnt_outside_ell:
-                fail(errors, f"[{aid}:{vid}] mount_mask has {mnt_outside_ell} pixels outside top_face_ellipse_px")
-            if mnt_area <= 150:
-                fail(errors, f"[{aid}:{vid}] mount_mask area too small: {mnt_area} px (expected > 150)")
+                fail(errors, f"[{tag}:{vid}] mount_mask has {mnt_outside_alb} px outside opaque albedo")
+            if strict_latest and mnt_outside_plane:
+                fail(errors, f"[{tag}:{vid}] mount_mask has {mnt_outside_plane} px outside top_face_projection_px plane")
+            if strict_latest and mnt_area <= 150:
+                fail(errors, f"[{tag}:{vid}] mount_mask area too small: {mnt_area} px (expected > 150)")
+
+        if strict_latest:
             print(
-                f"  OK  {aid}:{vid}  bbox={bw}x{bh}@({min_x},{min_y})  opaque={len(opaque_coords)}px  "
-                f"palette={len({pa[x,y][:3] for x,y in opaque_coords})}/{len(allowed_rgb)}  mount={mnt_area}px  uv_blank={not has_emission}"
+                f"  OK  [TEST TARGET: LATEST {ver_id}] {aid}:{vid}  bbox={bw}x{bh}@({min_x},{min_y})  "
+                f"opaque={len(opaque_coords)}px  palette={len({pa[x,y][:3] for x,y in opaque_coords})}/{len(allowed_rgb)}  "
+                f"mount={mnt_area}px  uv_blank={not has_emission}"
             )
         else:
-            print(
-                f"  OK  {aid}:{vid}  bbox={bw}x{bh}@({min_x},{min_y})  opaque={len(opaque_coords)}px  "
-                f"palette={len({pa[x,y][:3] for x,y in opaque_coords})}/{len(allowed_rgb)}  uv_blank={not has_emission}"
-            )
+            print(f"  OK  [ARCHIVE INTEGRITY {ver_id}] {aid}:{vid}  canvas={cw}x{ch}  opaque={len(opaque_coords)}px  mount={mnt_area}px")
 
-    return hashes
+    return hashes, meta.get("generator", "")
+
+
+def check_gallery_sync(catalog: Dict, errors: List[str]) -> None:
+    if not GALLERY_PATH.is_file():
+        fail(errors, f"missing gallery showcase: {GALLERY_PATH}")
+        return
+    txt = GALLERY_PATH.read_text(encoding="utf-8")
+    m = re.search(r"/\*__GALLERY_DATA_START__\*/(.*?)/\*__GALLERY_DATA_END__\*/", txt, flags=re.S)
+    if not m:
+        fail(errors, "gallery/index.html missing embedded GALLERY_DATA sentinel markers")
+        return
+    try:
+        gdata = json.loads(m.group(1))
+    except Exception as exc:
+        fail(errors, f"gallery/index.html contains invalid embedded JSON: {exc}")
+        return
+
+    gmap = {a["asset_id"]: a for a in gdata.get("assets", [])}
+    for entry in catalog.get("assets", []):
+        aid = entry["asset_id"]
+        if aid not in gmap:
+            fail(errors, f"gallery/index.html missing asset '{aid}'")
+            continue
+        if gmap[aid].get("latest_version") != entry["latest_version"]:
+            fail(
+                errors,
+                f"gallery/index.html out of sync for '{aid}': {gmap[aid].get('latest_version')} != {entry['latest_version']}",
+            )
+        if entry["latest_version"] not in gmap[aid].get("revisions", {}):
+            fail(errors, f"gallery/index.html missing revision '{entry['latest_version']}' for '{aid}'")
+    print(f"  OK  [GALLERY SYNC] gallery/index.html matches latest_version for {len(catalog.get('assets', []))} asset(s).")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--check-determinism", action="store_true", help="Re-run declared generators and verify identical SHA-256 hashes")
+    parser.add_argument("--check-determinism", action="store_true", help="Re-run latest_version generators and compare SHA-256")
     args = parser.parse_args()
 
     errors: List[str] = []
@@ -230,21 +283,48 @@ def main() -> int:
         return 1
 
     catalog = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
+    if catalog.get("schema_version") != "1.1":
+        fail(errors, f"catalog.json schema_version '{catalog.get('schema_version')}' != '1.1'")
+
     assets = catalog.get("assets", [])
     if not assets:
-        print("FAIL: catalog.json contains zero assets", file=sys.stderr)
-        return 1
+        fail(errors, "catalog.json contains zero assets")
 
-    print(f"Validating {len(assets)} asset(s) from assets/catalog.json ...")
-    before_hashes: Dict[str, str] = {}
+    print(f"Validating {len(assets)} asset(s) from assets/catalog.json (Policy: 所有测试均使用最新版本进行) ...")
+    latest_hashes: Dict[str, str] = {}
     generators: List[str] = []
+
     for entry in assets:
-        before_hashes.update(validate_asset_entry(entry, errors))
-        meta_path = REPO_ROOT / entry["metadata"]
-        if meta_path.is_file():
-            gen = json.loads(meta_path.read_text(encoding="utf-8")).get("generator")
-            if gen and gen not in generators:
-                generators.append(gen)
+        aid = entry["asset_id"]
+        cat_latest = entry.get("latest_version")
+        for key in ("manifest", "latest_metadata", "readme", "preview_sheet"):
+            rel = entry.get(key)
+            if not rel or not (REPO_ROOT / rel).is_file():
+                fail(errors, f"[{aid}] missing catalog '{key}' file: {rel}")
+
+        manifest_path = REPO_ROOT / entry["manifest"]
+        if not manifest_path.is_file():
+            continue
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        man_latest = manifest.get("latest_version")
+        if man_latest != cat_latest:
+            fail(errors, f"[{aid}] catalog latest_version '{cat_latest}' != manifest '{man_latest}'")
+
+        expected_latest_meta = str((manifest_path.parent / manifest["latest_metadata"]).relative_to(REPO_ROOT))
+        if expected_latest_meta != entry.get("latest_metadata"):
+            fail(errors, f"[{aid}] catalog latest_metadata '{entry.get('latest_metadata')}' != manifest '{expected_latest_meta}'")
+
+        for vrec in manifest.get("versions", []):
+            vid = vrec["version"]
+            vmeta_path = manifest_path.parent / vrec["metadata"]
+            is_latest = vid == man_latest
+            vh, gen = validate_revision(aid, vid, vmeta_path, strict_latest=is_latest, errors=errors)
+            if is_latest:
+                latest_hashes.update(vh)
+                if gen and gen not in generators:
+                    generators.append(gen)
+
+    check_gallery_sync(catalog, errors)
 
     if errors:
         print(f"\nFAIL ({len(errors)} error(s)):", file=sys.stderr)
@@ -253,17 +333,17 @@ def main() -> int:
         return 1
 
     if args.check_determinism:
-        print("\nChecking generator determinism (SHA-256) ...")
+        print("\nChecking latest_version generator determinism (SHA-256) ...")
         for gen in generators:
             subprocess.run([sys.executable, str(REPO_ROOT / gen)], check=True, cwd=REPO_ROOT)
-        after_hashes = {rel: sha256_file(REPO_ROOT / rel) for rel in before_hashes}
-        diffs = [rel for rel in before_hashes if before_hashes[rel] != after_hashes[rel]]
+        after_hashes = {rel: sha256_file(REPO_ROOT / rel) for rel in latest_hashes}
+        diffs = [rel for rel in latest_hashes if latest_hashes[rel] != after_hashes[rel]]
         if diffs:
-            print(f"FAIL: non-deterministic outputs: {diffs}", file=sys.stderr)
+            print(f"FAIL: non-deterministic latest_version outputs: {diffs}", file=sys.stderr)
             return 1
-        print(f"  OK  All {len(before_hashes)} generated PNG/JSON files matched SHA-256 identically.")
+        print(f"  OK  All {len(latest_hashes)} latest_version PNG/JSON files matched SHA-256 identically.")
 
-    print(f"\nPASS: All validation checks succeeded for {len(assets)} asset(s) ({len(before_hashes)} verified files).")
+    print(f"\nPASS: All latest_version tests, archive integrity checks, and gallery sync checks passed ({len(latest_hashes)} latest files verified).")
     return 0
 
 

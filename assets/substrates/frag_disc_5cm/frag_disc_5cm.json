@@ -1,211 +1,44 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "asset_id": "frag_disc_5cm",
   "display_name": "Coral Frag Disc (5 cm, Weathered)",
   "display_name_zh": "幼年珊瑚培育圆饼基质（5cm 磨损灰白）",
   "category": "substrates",
-  "material": "porous_aragonite_ceramic",
-  "condition": "weathered_worn_grayish_white",
-  "description": "Circular ~5 cm diameter by ~2 cm thick weathered grayish-white aragonite/ceramic propagation disc for mounting juvenile coral frags. Ships with 3 distinct worn/chipped variants, dual-layer UV emission masks, and externally controllable mountable-surface metadata and pixel masks.",
-  "physical": {
-    "diameter_cm": 5.0,
-    "thickness_cm": 2.0,
-    "shape": "cylinder_disc",
-    "pixels_per_cm": 8
-  },
-  "projection": {
-    "style": "2.5d_front_elevated_aquarium",
-    "top_ellipse_aspect": 0.45,
-    "camera_elevation_deg": 26.74,
-    "wall_foreshortening": 0.893,
-    "key_light_direction": "top_left",
-    "baked_floor_shadow": false
-  },
-  "sprite": {
-    "canvas_px": [
-      48,
-      40
-    ],
-    "visible_bounds_px": {
-      "x": 4,
-      "y": 3,
-      "w": 40,
-      "h": 33
-    },
-    "resampling": "nearest",
-    "alpha_mode": "binary_0_255"
-  },
-  "pivots": {
-    "base_center_px": [
-      23.5,
-      26.0
-    ],
-    "bottom_edge_px": [
-      23.5,
-      35.0
-    ],
-    "notes": "Use base_center_px for 2.5D rack/grid snapping and Y-depth sorting. Use bottom_edge_px for visual contact alignment on flat shelves."
-  },
-  "footprint": {
-    "type": "ellipse",
-    "cx_px": 23.5,
-    "cy_px": 26.0,
-    "rx_px": 19.5,
-    "ry_px": 9.0,
-    "radius_cm": 2.5
-  },
-  "mountable_surface": {
-    "anchor_control": "external",
-    "surface_plane": "top_ellipse",
-    "normal_world": [
-      0.0,
-      0.0,
-      1.0
-    ],
-    "top_face_ellipse_px": {
-      "cx": 23.5,
-      "cy": 12.0,
-      "rx": 19.5,
-      "ry": 9.0
-    },
-    "safe_mount_ellipse_px": {
-      "cx": 23.5,
-      "cy": 12.0,
-      "rx": 15.5,
-      "ry": 6.6
-    },
-    "uv_mapping": {
-      "domain": "u^2 + v^2 <= 1.0 (normalized inside safe_mount_ellipse_px; u right, v down)",
-      "formula_px": "x = cx + u * rx; y = cy + v * ry",
-      "formula_cm": "x = cx + dx_cm * pixels_per_cm; y = cy + dy_cm * pixels_per_cm * top_ellipse_aspect"
-    },
-    "suggested_default_px": [
-      23.5,
-      12.0
-    ],
-    "mask_convention": "RGBA #FFFFFF (alpha=255) marks intact bevel-inset mountable pixels; alpha=0 marks excluded bevel, rim chip, hairline crack, side wall, or empty space."
-  },
-  "uv_fluorescence": {
-    "dual_layer_enabled": true,
-    "has_emission": false,
-    "actinic_albedo_reflectance": 0.55,
-    "notes": "Bare weathered aragonite/ceramic does not biofluoresce. Blank transparent *_emission.png masks are shipped so shaders bind albedo+emission uniformly without branching."
-  },
-  "palette": [
+  "latest_version": "r2",
+  "latest_metadata": "versions/r2/frag_disc_5cm.json",
+  "testing_policy": "All tests MUST run against latest_version.",
+  "versions": [
     {
-      "key": "C0",
-      "hex": "#DFDDD4",
-      "role": "Peak highlight / fresh chip edge catchlight"
-    },
-    {
-      "key": "C1",
-      "hex": "#CECCC2",
-      "role": "Sunlit top-left surface & bright front-bevel ridge"
-    },
-    {
-      "key": "C2",
-      "hex": "#BDBCB2",
-      "role": "Primary top face chalky grayish-white light midtone"
-    },
-    {
-      "key": "C3",
-      "hex": "#AAA99F",
-      "role": "Primary top face midtone & sunlit cylinder side"
-    },
-    {
-      "key": "C4",
-      "hex": "#96968D",
-      "role": "Worn top scuffs & cylinder mid-left"
-    },
-    {
-      "key": "C5",
-      "hex": "#82847D",
-      "role": "Cylinder mid-right & shallow abrasion troughs"
-    },
-    {
-      "key": "C6",
-      "hex": "#6E726D",
-      "role": "Cylinder shadow right, pore interiors, upper-left soft outline"
-    },
-    {
-      "key": "C7",
-      "hex": "#595E5C",
-      "role": "Deep cylinder shadow, deeper pits, upper-right/left outline"
-    },
-    {
-      "key": "C8",
-      "hex": "#444A4B",
-      "role": "Deep underside crevice shadow & mid outline"
-    },
-    {
-      "key": "C9",
-      "hex": "#31373A",
-      "role": "Darkest bottom/bottom-right selective outline & deep notch"
-    },
-    {
-      "key": "P1",
-      "hex": "#9C9A8B",
-      "role": "Faint warm calcified mineral stain in worn dips"
-    },
-    {
-      "key": "P2",
-      "hex": "#777B72",
-      "role": "Faint cool saltwater patina near bottom skirt"
-    }
-  ],
-  "variants": [
-    {
-      "id": "v01",
-      "name": "standard_weathered",
-      "description": "Front-right upper rim chip, small back-left nibble, soft diagonal top wear, 5 micro-pits, light lower patina.",
-      "weight": 0.5,
-      "albedo": "frag_disc_5cm_v01.png",
-      "emission": "frag_disc_5cm_v01_emission.png",
-      "mount_mask": "frag_disc_5cm_v01_mount_mask.png",
-      "mount_area_px": 313,
-      "opaque_area_px": 1130,
-      "visible_bounds_px": {
-        "x": 4,
-        "y": 3,
-        "w": 40,
-        "h": 33
+      "version": "r1",
+      "status": "archived",
+      "created_at": "2026-12-20",
+      "label": "Upright 2.5D baseline (0°L, 0°F world)",
+      "metadata": "versions/r1/frag_disc_5cm.json",
+      "preview_sheet": "versions/r1/preview_sheet.png",
+      "canvas_px": [
+        48,
+        40
+      ],
+      "orientation_world": {
+        "tilt_left_deg": 0.0,
+        "tilt_forward_deg": 0.0
       }
     },
     {
-      "id": "v02",
-      "name": "chipped_cracked",
-      "description": "Distinct front-left rim chip, bottom-right edge notch, curved right-center hairline crack, horizontal side wear band.",
-      "weight": 0.3,
-      "albedo": "frag_disc_5cm_v02.png",
-      "emission": "frag_disc_5cm_v02_emission.png",
-      "mount_mask": "frag_disc_5cm_v02_mount_mask.png",
-      "mount_area_px": 277,
-      "opaque_area_px": 1126,
-      "visible_bounds_px": {
-        "x": 4,
-        "y": 3,
-        "w": 40,
-        "h": 33
-      }
-    },
-    {
-      "id": "v03",
-      "name": "heavily_eroded",
-      "description": "Softened eroded bevel, concave center-left abrasion patch, denser aragonite pitting, richer lower saltwater patina.",
-      "weight": 0.2,
-      "albedo": "frag_disc_5cm_v03.png",
-      "emission": "frag_disc_5cm_v03_emission.png",
-      "mount_mask": "frag_disc_5cm_v03_mount_mask.png",
-      "mount_area_px": 320,
-      "opaque_area_px": 1122,
-      "visible_bounds_px": {
-        "x": 4,
-        "y": 3,
-        "w": 40,
-        "h": 33
+      "version": "r2",
+      "status": "latest",
+      "created_at": "2026-12-20",
+      "label": "Option B — World Z tilted 15°L, 30°F (in 26.74° tank cam)",
+      "metadata": "versions/r2/frag_disc_5cm.json",
+      "preview_sheet": "versions/r2/preview_sheet.png",
+      "canvas_px": [
+        48,
+        48
+      ],
+      "orientation_world": {
+        "tilt_left_deg": 15.0,
+        "tilt_forward_deg": 30.0
       }
     }
-  ],
-  "preview_sheet": "preview_sheet.png",
-  "generator": "tools/assets/build_frag_disc_5cm.py"
+  ]
 }

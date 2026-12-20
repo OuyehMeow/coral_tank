@@ -1,16 +1,22 @@
 #!/usr/bin/env python3
-"""Deterministic pixel-art generator for coral_tank asset: frag_disc_5cm.
+"""Deterministic 3D ray-cast pixel-art generator for coral_tank asset: frag_disc_5cm (r2 — Option B).
 
-Generates a 5.0 cm diameter x 2.0 cm thick grayish-white weathered circular
-aragonite/ceramic coral propagation disc in 2.5D front-elevated aquarium
-perspective at 8 px/cm (canvas 48x40 px).
+Generates the LATEST revision `r2`: a 5.0 cm diameter x 2.0 cm thick grayish-white
+weathered aragonite/ceramic coral propagation disc tilted in world space:
+  - Local Z-axis tilted 15 deg left (-X) and 30 deg forward (+Y)
+  - Projected through the project-standard 26.74 deg front-elevated aquarium camera
+  - Effective forward pitch: ~55.4 deg | Screen Z-axis left tilt: ~23.2 deg | Aspect: ~0.823
+  - Canvas: 48x48 px at 8 px/cm (zero baked floor cast shadow)
+
+Preserves archived revision `r1` untouched under versions/r1/.
 
 Outputs under assets/substrates/frag_disc_5cm/:
-  - frag_disc_5cm_v0{1,2,3}.png            (Daylight albedo, strict binary alpha)
-  - frag_disc_5cm_v0{1,2,3}_emission.png   (UV/actinic emission mask, all-transparent)
-  - frag_disc_5cm_v0{1,2,3}_mount_mask.png (Intact top mountable surface mask)
-  - frag_disc_5cm.json                     (Canonical asset metadata)
-  - preview_sheet.png                      (8x review sheet + 1x strip + palette)
+  - frag_disc_5cm.json                                (Asset manifest -> latest_version: "r2")
+  - versions/r2/frag_disc_5cm_v0{1,2,3}.png           (Daylight albedo, strict binary alpha)
+  - versions/r2/frag_disc_5cm_v0{1,2,3}_emission.png  (UV/actinic emission mask, all-transparent)
+  - versions/r2/frag_disc_5cm_v0{1,2,3}_mount_mask.png(Intact top mountable surface mask)
+  - versions/r2/frag_disc_5cm.json                    (Canonical r2 metadata)
+  - versions/r2/preview_sheet.png                     (8x review sheet + 1x strip + palette)
 
 Usage:
   python3 tools/assets/build_frag_disc_5cm.py
@@ -20,35 +26,39 @@ from __future__ import annotations
 import json
 import math
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
+from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 from PIL import Image, ImageDraw, ImageFont
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-OUT_DIR = REPO_ROOT / "assets" / "substrates" / "frag_disc_5cm"
+ASSET_DIR = REPO_ROOT / "assets" / "substrates" / "frag_disc_5cm"
+REV_ID = "r2"
+OUT_DIR = ASSET_DIR / "versions" / REV_ID
 
 ASSET_ID = "frag_disc_5cm"
 PIXELS_PER_CM = 8
-W, H = 48, 40
+W, H = 48, 48
+CX = (W - 1) * 0.5  # 23.5
+CY = (H - 1) * 0.5  # 23.5
 
-# 2.5D projection geometry
-TOP_ELLIPSE_ASPECT = 0.45
-CAMERA_ELEVATION_DEG = round(math.degrees(math.asin(TOP_ELLIPSE_ASPECT)), 2)
-WALL_FORESHORTENING = round(math.cos(math.asin(TOP_ELLIPSE_ASPECT)), 3)
+# Physical cylinder dimensions at 8 px/cm
+R = 19.5       # 5.0 cm diameter = 40 px incl. 1 px sel-out
+H_CYL = 16.0   # 2.0 cm thickness = 16 px
+HALF_H = H_CYL * 0.5
+SAFE_R = 15.5
 
-# Disc geometry in pixel indices (x in [4..43] -> 40 px wide; y in [3..35] -> 33 px tall)
-CX = 23.5
-CY_TOP = 12.0
-CY_BOT = 26.0
-RX = 19.5
-RY = 9.0
+# World-space orientation (Option B) inside standard 26.74 deg tank camera
+TILT_LEFT_DEG = 15.0
+TILT_FORWARD_DEG = 30.0
+CAMERA_ELEVATION_DEG = round(math.degrees(math.asin(0.45)), 2)  # 26.74 deg
 
-# Safe mount ellipse inset ~4 px inside top face for coral placement/encrustation
-SAFE_RX = 15.5
-SAFE_RY = 6.6
+_sl, _cl = math.sin(math.radians(TILT_LEFT_DEG)), math.cos(math.radians(TILT_LEFT_DEG))
+_sf, _cf = math.sin(math.radians(TILT_FORWARD_DEG)), math.cos(math.radians(TILT_FORWARD_DEG))
 
-BASE_CENTER_PX = [CX, CY_BOT]
-BOTTOM_EDGE_PX = [CX, CY_BOT + RY]
+# Orthonormal right-handed basis: R_y(-15 deg) * R_x(-30 deg)
+DISC_U = (_cl, 0.0, _sl)
+DISC_V = (_sl * _sf, _cf, -_cl * _sf)
+DISC_N = (-_sl * _cf, _sf, _cl * _cf)
 
 # 12-color hue-shifted weathered aragonite / ceramic palette
 PALETTE_LIST: List[Tuple[str, str, str]] = [
@@ -65,8 +75,9 @@ PALETTE_LIST: List[Tuple[str, str, str]] = [
     ("P1", "#9C9A8B", "Faint warm calcified mineral stain in worn dips"),
     ("P2", "#777B72", "Faint cool saltwater patina near bottom skirt"),
 ]
-
 PALETTE_HEX: Dict[str, str] = {k: h for k, h, _ in PALETTE_LIST}
+
+Vec3 = Tuple[float, float, float]
 
 
 def hex_to_rgba(h: str, a: int = 255) -> Tuple[int, int, int, int]:
@@ -74,23 +85,28 @@ def hex_to_rgba(h: str, a: int = 255) -> Tuple[int, int, int, int]:
     return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), a)
 
 
-COL: Dict[str, Tuple[int, int, int, int]] = {k: hex_to_rgba(h) for k, h in PALETTE_HEX.items()}
+COL: Dict[str, Tuple[int, int, int, int]] = {k: hex_to_rgba(v) for k, v in PALETTE_HEX.items()}
 
 
-def top_dist(x: float, y: float, cx: float = CX, cy: float = CY_TOP, rx: float = RX, ry: float = RY) -> float:
-    return ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2
+def v_dot(a: Vec3, b: Vec3) -> float:
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
 
-def bot_dist(x: float, y: float, cx: float = CX, cy: float = CY_BOT, rx: float = RX, ry: float = RY) -> float:
-    return ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2
+def v_add(a: Vec3, b: Vec3) -> Vec3:
+    return (a[0] + b[0], a[1] + b[1], a[2] + b[2])
+
+
+def v_scale(a: Vec3, s: float) -> Vec3:
+    return (a[0] * s, a[1] * s, a[2] * s)
+
+
+def v_norm(a: Vec3) -> Vec3:
+    m = math.sqrt(v_dot(a, a))
+    return (a[0] / m, a[1] / m, a[2] / m) if m > 1e-12 else (0.0, 0.0, 0.0)
 
 
 def clamp(v: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, v))
-
-
-def in_bounds(x: int, y: int) -> bool:
-    return 0 <= x < W and 0 <= y < H
 
 
 def bayer4(x: int, y: int) -> float:
@@ -103,573 +119,446 @@ def bayer4(x: int, y: int) -> float:
     return (m[y & 3][x & 3] + 0.5) / 16.0
 
 
-def build_base_masks(variant_id: str) -> Tuple[List[List[bool]], List[List[bool]], Set[Tuple[int, int]]]:
-    """Build smooth cylindrical 2.5D outer silhouette, top-face mask, and edge chips.
+def world_to_local(p: Vec3) -> Vec3:
+    return (v_dot(p, DISC_U), v_dot(p, DISC_V), v_dot(p, DISC_N))
 
-    Keeps side tangents clean and curved while introducing tiny intentional
-    wear nibbles per variant so the discs read as reef-seasoned hand-cast stone.
-    """
-    sil = [[False] * W for _ in range(H)]
-    top_zone = [[False] * W for _ in range(H)]
 
-    # Very subtle horizontal eccentricity variation for organic hand-cast feel
-    for y in range(H):
-        for x in range(W):
-            r_top = top_dist(x, y)
-            r_bot = bot_dist(x, y)
-            in_top = r_top <= 1.025 and 4 <= x <= 43
-            in_bot = r_bot <= 1.025 and 4 <= x <= 43
-            in_mid = 4 <= x <= 43 and CY_TOP <= y <= CY_BOT
-            if in_top or in_bot or in_mid:
-                sil[y][x] = True
-                if in_top:
-                    top_zone[y][x] = True
+def local_to_world(lp: Vec3) -> Vec3:
+    return (
+        lp[0] * DISC_U[0] + lp[1] * DISC_V[0] + lp[2] * DISC_N[0],
+        lp[0] * DISC_U[1] + lp[1] * DISC_V[1] + lp[2] * DISC_N[1],
+        lp[0] * DISC_U[2] + lp[1] * DISC_V[2] + lp[2] * DISC_N[2],
+    )
 
-    removed: Set[Tuple[int, int]] = set()
+
+def make_camera(elev_deg: float) -> Tuple[Vec3, Vec3, Vec3]:
+    e = math.radians(elev_deg)
+    se, ce = math.sin(e), math.cos(e)
+    return (1.0, 0.0, 0.0), (0.0, -se, ce), (0.0, ce, se)
+
+
+def project_local(lp: Vec3, cam_right: Vec3, cam_up: Vec3) -> Tuple[float, float]:
+    wp = local_to_world(lp)
+    return CX + v_dot(wp, cam_right), CY - v_dot(wp, cam_up)
+
+
+def is_carved_out(lp: Vec3, variant_id: str) -> bool:
+    lx, ly, lz = lp
+    ang = math.atan2(ly, lx)
+    r = math.hypot(lx, ly)
     if variant_id == "v01":
-        # Tiny back-left rim nibble (subtle edge wear)
-        removed.update({(12, 4), (11, 5)})
-        # Tiny bottom-left foot wear
-        removed.update({(9, 31)})
+        if abs(ang - (-2.35)) < 0.14 and lz > HALF_H - 1.6 and r > R - 1.2:
+            return True
     elif variant_id == "v02":
-        # Small bottom-right edge notch breaking the base silhouette
-        removed.update({(35, 32), (36, 31), (36, 32), (37, 30), (37, 31)})
-        # Minor back-right rim wear
-        removed.update({(34, 4), (35, 5)})
+        if 0.42 <= ang <= 0.68 and lz < -HALF_H + 3.0 and r > R - 2.3:
+            if (ang - 0.55) ** 2 / (0.14 ** 2) + ((lz + HALF_H) / 3.0) ** 2 < 1.0:
+                return True
+        if abs(ang - (-0.82)) < 0.12 and lz > HALF_H - 1.4 and r > R - 1.1:
+            return True
     elif variant_id == "v03":
-        # Smooth organic eroded nibbles (avoiding awkward crown gap)
-        removed.update({(15, 4), (14, 4)})
-        removed.update({(43, 14), (43, 15), (42, 14)})
-        removed.update({(8, 29), (8, 30), (9, 30), (9, 31)})
-        removed.update({(31, 34), (32, 34)})
-
-    for cx_, cy_ in removed:
-        if in_bounds(cx_, cy_):
-            sil[cy_][cx_] = False
-            top_zone[cy_][cx_] = False
-
-    return sil, top_zone, removed
-
-
-def is_edge_pixel(mask: List[List[bool]], x: int, y: int) -> bool:
-    if not mask[y][x]:
-        return False
-    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-        nx, ny = x + dx, y + dy
-        if not in_bounds(nx, ny) or not mask[ny][nx]:
+        if abs(ang - (-0.08)) < 0.14 and lz > HALF_H - 1.8 and r > R - 1.3:
+            return True
+        if abs(ang - 2.28) < 0.18 and lz < -HALF_H + 2.8 and r > R - 1.6:
             return True
     return False
 
 
-def top_front_y_by_col(top_zone: List[List[bool]]) -> Dict[int, int]:
-    out: Dict[int, int] = {}
-    for x in range(W):
-        ys = [y for y in range(H) if top_zone[y][x]]
-        if ys:
-            out[x] = max(ys)
-    return out
+def intersect_cylinder(ro: Vec3, rd: Vec3, variant_id: str) -> Optional[Tuple[float, str, Vec3, Vec3]]:
+    hits: List[Tuple[float, str, Vec3, Vec3]] = []
+
+    if abs(rd[2]) > 1e-6:
+        t_top = (HALF_H - ro[2]) / rd[2]
+        hp = v_add(ro, v_scale(rd, t_top))
+        if hp[0] * hp[0] + hp[1] * hp[1] <= R * R and not is_carved_out(hp, variant_id):
+            hits.append((t_top, "top", hp, (0.0, 0.0, 1.0)))
+
+    if abs(rd[2]) > 1e-6:
+        t_bot = (-HALF_H - ro[2]) / rd[2]
+        hp = v_add(ro, v_scale(rd, t_bot))
+        if hp[0] * hp[0] + hp[1] * hp[1] <= R * R and not is_carved_out(hp, variant_id):
+            hits.append((t_bot, "bottom", hp, (0.0, 0.0, -1.0)))
+
+    a = rd[0] * rd[0] + rd[1] * rd[1]
+    b = 2.0 * (ro[0] * rd[0] + ro[1] * rd[1])
+    c = ro[0] * ro[0] + ro[1] * ro[1] - R * R
+    if a > 1e-8:
+        disc = b * b - 4.0 * a * c
+        if disc >= 0.0:
+            sq = math.sqrt(disc)
+            for t_side in ((-b - sq) / (2.0 * a), (-b + sq) / (2.0 * a)):
+                hp = v_add(ro, v_scale(rd, t_side))
+                if -HALF_H <= hp[2] <= HALF_H and not is_carved_out(hp, variant_id):
+                    hits.append((t_side, "side", hp, v_norm((hp[0], hp[1], 0.0))))
+
+    if not hits:
+        return None
+    hits.sort(key=lambda item: item[0])
+    return hits[0]
 
 
-def top_back_y_by_col(top_zone: List[List[bool]]) -> Dict[int, int]:
-    out: Dict[int, int] = {}
-    for x in range(W):
-        ys = [y for y in range(H) if top_zone[y][x]]
-        if ys:
-            out[x] = min(ys)
-    return out
+def bresenham(x0: int, y0: int, x1: int, y1: int) -> List[Tuple[int, int]]:
+    pts: List[Tuple[int, int]] = []
+    dx, dy = abs(x1 - x0), abs(y1 - y0)
+    sx = 1 if x0 < x1 else -1
+    sy = 1 if y0 < y1 else -1
+    err = dx - dy
+    while True:
+        pts.append((x0, y0))
+        if x0 == x1 and y0 == y1:
+            break
+        e2 = 2 * err
+        if e2 > -dy:
+            err -= dy
+            x0 += sx
+        if e2 < dx:
+            err += dx
+            y0 += sy
+    return pts
 
 
-def bot_front_y_by_col(sil: List[List[bool]]) -> Dict[int, int]:
-    out: Dict[int, int] = {}
-    for x in range(W):
-        ys = [y for y in range(H) if sil[y][x]]
-        if ys:
-            out[x] = max(ys)
-    return out
+def render_variant(variant_id: str) -> Tuple[Image.Image, Image.Image, Image.Image, Dict]:
+    cam_right, cam_up, cam_view = make_camera(CAMERA_ELEVATION_DEG)
+    light_world = v_norm(
+        v_add(v_add(v_scale(cam_right, -0.50), v_scale(cam_up, 0.56)), v_scale(cam_view, 0.66))
+    )
+    light_local = world_to_local(light_world)
+    rd_local = world_to_local(v_scale(cam_view, -1.0))
 
-
-def paint_disc(variant_id: str) -> Tuple[Image.Image, Image.Image, Image.Image, Dict[str, int]]:
-    sil, top_zone, _removed = build_base_masks(variant_id)
-    top_front = top_front_y_by_col(top_zone)
-    top_back = top_back_y_by_col(top_zone)
-    bot_front = bot_front_y_by_col(sil)
-
+    sil = [[False] * W for _ in range(H)]
+    part: List[List[Optional[str]]] = [[None] * W for _ in range(H)]
+    local_pos: List[List[Optional[Vec3]]] = [[None] * W for _ in range(H)]
     grid: List[List[Optional[str]]] = [[None] * W for _ in range(H)]
     damage_mask: Set[Tuple[int, int]] = set()
 
-    # ------------------------------------------------------------------
-    # 1. Paint volumetric TOP FACE (upper-left key light, clean chalky clusters)
-    # ------------------------------------------------------------------
     for y in range(H):
         for x in range(W):
-            if not top_zone[y][x]:
+            sx, sy = x - CX, CY - y
+            ro_world = v_add(v_add(v_scale(cam_right, sx), v_scale(cam_up, sy)), v_scale(cam_view, 80.0))
+            hit = intersect_cylinder(world_to_local(ro_world), rd_local, variant_id)
+            if hit is None:
                 continue
-            nx = (x - CX) / RX
-            ny = (y - CY_TOP) / RY
+            _t, hp_part, lp, ln = hit
+            sil[y][x] = True
+            part[y][x] = hp_part
+            local_pos[y][x] = lp
+            lx, ly, lz = lp
+            r = math.hypot(lx, ly)
+            ang = math.atan2(ly, lx)
 
-            # Planar top-left key light; restrained low-frequency undulation
-            luma = 0.725 - 0.165 * nx - 0.085 * ny
-            phase = 0.5 if variant_id == "v01" else (1.7 if variant_id == "v02" else 2.8)
-            undul = 0.040 * math.sin(x * 0.24 + phase) * math.cos(y * 0.36)
-            if variant_id == "v03":
-                # Gentle broad concave wear depression near center-left
-                dist_c = math.hypot((x - 19.5) / 8.5, (y - 11.5) / 4.0)
-                if dist_c < 1.0:
-                    luma -= 0.085 * (1.0 - dist_c * dist_c)
-            luma += undul
+            if hp_part == "top":
+                ndotl = max(0.0, v_dot(ln, light_local))
+                screen_bias = -0.11 * (sx / R) + 0.06 * (sy / R)
+                luma = 0.56 + 0.22 * ndotl + screen_bias
+                phase = 0.5 if variant_id == "v01" else (1.7 if variant_id == "v02" else 2.9)
+                luma += 0.036 * math.sin(lx * 0.24 + phase) * math.cos(ly * 0.36)
 
-            # Subtle ordered dither only right along band edges (prevents checkerboard noise)
-            d = (bayer4(x, y) - 0.5) * 0.032
-            val = luma + d
+                if variant_id == "v03":
+                    d_hol = math.hypot((lx + 3.5) / 7.5, (ly + 0.5) / 6.0)
+                    if d_hol < 1.0:
+                        luma -= 0.11 * (1.0 - d_hol * d_hol)
 
-            if val >= 0.80:
-                c = "C1"
-            elif val >= 0.68:
-                c = "C2"
-            elif val >= 0.56:
-                c = "C3"
-            else:
-                c = "C4"
-
-            # Subtly darker back lip so rear curve separates clearly from water & sand
-            y_b = top_back.get(x, 0)
-            if y == y_b + 1:
-                if nx < -0.20:
-                    c = "C2" if variant_id != "v03" else "C3"
-                elif nx < 0.35:
+                luma += (bayer4(x, y) - 0.5) * 0.020
+                if luma >= 0.80:
+                    c = "C1"
+                elif luma >= 0.67:
+                    c = "C2"
+                elif luma >= 0.54:
                     c = "C3"
                 else:
                     c = "C4"
-            grid[y][x] = c
 
-    # ------------------------------------------------------------------
-    # 2. Paint volumetric CYLINDRICAL SIDE WALL (14 px vertical height)
-    # ------------------------------------------------------------------
-    for y in range(H):
-        for x in range(W):
-            if not sil[y][x] or top_zone[y][x]:
-                continue
-            yf = top_front.get(x, int(CY_TOP))
-            yb = bot_front.get(x, int(CY_BOT + RY))
-            wall_h = max(1, yb - yf)
-            t_v = clamp((y - yf) / wall_h, 0.0, 1.0)
+                if r >= R - 1.75:
+                    rn_world = local_to_world((lx / max(1e-5, r), ly / max(1e-5, r), 0.0))
+                    side_facing = v_dot(rn_world, cam_view)
+                    rim_lit = v_dot(rn_world, light_world)
+                    if side_facing > 0.12:
+                        if variant_id == "v03":
+                            c = "C1" if rim_lit > 0.15 else ("C2" if rim_lit > -0.30 else "C3")
+                        else:
+                            if rim_lit > 0.38:
+                                c = "C0"
+                            elif rim_lit > -0.08:
+                                c = "C1"
+                            elif rim_lit > -0.48:
+                                c = "C2"
+                            else:
+                                c = "C3"
+                    elif side_facing >= -0.14:
+                        c = "C1" if rim_lit > 0.45 else ("C2" if rim_lit > -0.12 else "C3")
+                    else:
+                        c = "C3" if rim_lit > 0.25 else "C4"
+                grid[y][x] = c
 
-            # Cylindrical azimuth: -pi/2 far left .. 0 front .. +pi/2 far right
-            nx = clamp((x - CX) / RX, -0.99, 0.99)
-            theta = math.asin(nx)
+            elif hp_part == "side":
+                ndotl = max(0.0, v_dot(ln, light_local))
+                t_v = clamp((HALF_H - lz) / H_CYL, 0.0, 1.0)
+                lit = 0.39 + 0.48 * ndotl
+                if ndotl < 0.06:
+                    lit -= 0.03
+                lit -= 0.155 * (t_v ** 1.38)
+                b_phase = 0.3 if variant_id == "v01" else (1.1 if variant_id == "v02" else 2.2)
+                lit += 0.026 * math.sin(t_v * math.pi * 4.0 + b_phase)
+                if variant_id == "v02" and abs(lz) < 1.3:
+                    lit += 0.06 if (math.floor((ang + 4.0) * 8) % 3 != 0) else -0.04
+                lit += (bayer4(x, y) - 0.5) * 0.020
 
-            # Soft wrap-around lighting from front-left (~ -30 deg)
-            # Avoids stark dark stripe on extreme left turning edge
-            light_ang = -0.52
-            ndotl = math.cos(theta - light_ang)
-            lit = 0.39 + 0.50 * max(0.0, ndotl)
-            if nx < -0.82:
-                # Very gentle turning-edge falloff (keeps left edge reading as rounded cylinder)
-                lit -= 0.085 * ((-0.82 - nx) / 0.18)
+                if lit >= 0.78:
+                    c = "C1"
+                elif lit >= 0.67:
+                    c = "C2"
+                elif lit >= 0.56:
+                    c = "C3"
+                elif lit >= 0.45:
+                    c = "C4"
+                elif lit >= 0.34:
+                    c = "C5"
+                elif lit >= 0.24:
+                    c = "C6"
+                else:
+                    c = "C7"
 
-            # Gentle ambient occlusion toward lower skirt
-            lit -= 0.165 * (t_v ** 1.4)
+                if HALF_H - lz < 1.65:
+                    c = "C2" if ndotl > 0.62 else ("C3" if ndotl > 0.30 else ("C4" if ndotl > 0.08 else "C5"))
+                    if variant_id == "v03":
+                        c = "C3" if ndotl > 0.40 else ("C4" if ndotl > 0.12 else "C5")
 
-            # Restrained horizontal hand-cast mold banding
-            b_phase = 0.3 if variant_id == "v01" else (1.1 if variant_id == "v02" else 2.2)
-            band = 0.028 * math.sin(t_v * math.pi * 4.0 + b_phase)
-            lit += band
+                skirt = 3.0 if variant_id != "v03" else 4.0
+                d_bot = lz + HALF_H
+                if d_bot < skirt:
+                    if d_bot < 1.3:
+                        c = "C7" if ndotl < 0.18 else ("C6" if ndotl < 0.55 else "C5")
+                    elif d_bot < 2.6 and (variant_id == "v03" or (x // 2 + y) % 3 == 0):
+                        c = "P2" if ndotl > 0.15 else "C6"
+                    elif variant_id == "v03" and (x + y) % 4 == 0:
+                        c = "P2" if ndotl > 0.30 else "C6"
 
-            d = (bayer4(x, y) - 0.5) * 0.028
-            v = lit + d
+                if variant_id == "v02" and -1.0 <= lz <= 0.8 and int((ang + 4.0) * 10) % 5 == 0 and ndotl > 0.20:
+                    c = "P1"
 
-            if v >= 0.79:
-                c = "C1"
-            elif v >= 0.68:
-                c = "C2"
-            elif v >= 0.57:
-                c = "C3"
-            elif v >= 0.46:
-                c = "C4"
-            elif v >= 0.35:
-                c = "C5"
-            elif v >= 0.25:
-                c = "C6"
+                grid[y][x] = c
             else:
-                c = "C7"
+                grid[y][x] = "C8"
 
-            # Aged saltwater patina skirt near bottom 2–3 px above outline
-            dist_from_bot = yb - y
-            skirt_depth = 3.0 if variant_id != "v03" else 4.0
-            if 1 <= dist_from_bot <= skirt_depth:
-                if dist_from_bot == 1:
-                    c = "C7" if nx > 0.25 else ("C6" if nx > -0.35 else "C5")
-                elif dist_from_bot == 2 and (variant_id == "v03" or (x // 2 + y) % 3 == 0):
-                    c = "P2" if nx < 0.20 else "C6"
-                elif dist_from_bot == 3 and variant_id == "v03" and (x + y) % 4 == 0:
-                    c = "P2" if nx < -0.05 else "C6"
+    def is_edge(x: int, y: int) -> bool:
+        if not sil[y][x]:
+            return False
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            nx_, ny_ = x + dx, y + dy
+            if not (0 <= nx_ < W and 0 <= ny_ < H) or not sil[ny_][nx_]:
+                return True
+        return False
 
-            grid[y][x] = c
-
-    # ------------------------------------------------------------------
-    # 3. Sculpt smooth front beveled lip separating top face & side wall
-    # ------------------------------------------------------------------
-    for x in range(5, 43):
-        yf = top_front.get(x)
-        if yf is None or not sil[yf][x]:
-            continue
-        nx = (x - CX) / RX
-        if variant_id == "v03":
-            upper_c = "C1" if -0.58 <= nx <= 0.02 else ("C2" if -0.86 <= nx <= 0.44 else "C3")
-            lower_c = "C3" if -0.52 <= nx <= 0.14 else ("C4" if nx < 0.58 else "C5")
-        else:
-            if -0.46 <= nx <= -0.06:
-                upper_c = "C0"
-            elif -0.80 <= nx <= 0.30:
-                upper_c = "C1"
-            elif nx <= 0.68:
-                upper_c = "C2"
-            else:
-                upper_c = "C3"
-            lower_c = "C2" if -0.60 <= nx <= 0.04 else ("C3" if nx < 0.44 else ("C4" if nx < 0.74 else "C5"))
-
-        if sil[yf][x]:
-            grid[yf][x] = upper_c
-        # Smooth curved drop right beneath front lip
-        if in_bounds(x, yf + 1) and sil[yf + 1][x]:
-            grid[yf + 1][x] = lower_c
-        # Gentle lip shadow underneath right-front curve
-        if nx > 0.38 and in_bounds(x, yf + 2) and sil[yf + 2][x]:
-            grid[yf + 2][x] = "C5" if nx < 0.70 else "C6"
-        # Tiny corner tuck so bevel wraps seamlessly into side silhouette
-        if x in (5, 6) and in_bounds(x, yf - 1) and sil[yf - 1][x]:
-            grid[yf - 1][x] = "C2"
-        if x in (41, 42) and in_bounds(x, yf - 1) and sil[yf - 1][x]:
-            grid[yf - 1][x] = "C4"
-
-    # Subtle curved top-left inner rim catchlight
-    for x in range(6, 17):
-        yb = top_back.get(x)
-        if yb is not None and in_bounds(x, yb + 1) and sil[yb + 1][x]:
-            grid[yb + 1][x] = "C1" if 8 <= x <= 14 else "C2"
-
-    # ------------------------------------------------------------------
-    # 4. Hand-crafted pixel-cluster weathering per variant
-    # ------------------------------------------------------------------
-    def paint_px(px: int, py: int, col_key: str, mark_damage: bool = False) -> None:
-        if in_bounds(px, py) and sil[py][px]:
+    def paint_px(px: int, py: int, col_key: str, mark_dmg: bool = False) -> None:
+        if 0 <= px < W and 0 <= py < H and sil[py][px]:
             grid[py][px] = col_key
-            if mark_damage:
+            if mark_dmg:
                 damage_mask.add((px, py))
 
-    def paint_cluster(coords: Iterable[Tuple[int, int]], col_key: str, mark_damage: bool = False) -> None:
-        for px, py in coords:
-            paint_px(px, py, col_key, mark_damage=mark_damage)
+    def paint_top_spot(lx: float, ly: float, rad: float, col_key: str, mark_dmg: bool = False) -> None:
+        for y in range(H):
+            for x in range(W):
+                if part[y][x] == "top" and local_pos[y][x] is not None:
+                    plx, ply, _ = local_pos[y][x]
+                    if math.hypot(plx - lx, ply - ly) <= rad:
+                        paint_px(x, y, col_key, mark_dmg=mark_dmg)
 
-    def paint_pit(px: int, py: int, deep: bool = False, on_top: bool = True) -> None:
-        """1-2 px recessed aragonite pore with 1 px lower-right catchlight."""
-        paint_px(px, py, "C7" if deep else "C6", mark_damage=False)
-        if deep:
-            paint_px(px + 1, py, "C5", mark_damage=False)
+    def paint_pit_local(lp: Vec3, deep: bool = False, on_top: bool = True) -> None:
+        sx, sy = project_local(lp, cam_right, cam_up)
+        ix, iy = int(round(sx)), int(round(sy))
+        if not (0 <= ix < W and 0 <= iy < H) or not sil[iy][ix]:
+            return
+        if on_top and part[iy][ix] != "top":
+            return
+        if not on_top and part[iy][ix] != "side":
+            return
+        paint_px(ix, iy, "C7" if deep else "C6")
+        if deep and 0 <= ix + 1 < W and part[iy][ix + 1] == part[iy][ix]:
+            paint_px(ix + 1, iy, "C5")
         if on_top:
-            paint_px(px + 1, py + 1, "C1", mark_damage=False)
+            if 0 <= ix + 1 < W and 0 <= iy + 1 < H and part[iy + 1][ix + 1] == "top":
+                paint_px(ix + 1, iy + 1, "C1")
         else:
-            paint_px(px, py + 1, "C4" if not deep else "C5", mark_damage=False)
+            if 0 <= iy + 1 < H and part[iy + 1][ix] == "side":
+                paint_px(ix, iy + 1, "C4" if not deep else "C5")
+
+    def paint_rim_chip(center_ang: float, half_w_ang: float, side_drop: float, deep_col: str = "C7") -> None:
+        for y in range(H):
+            for x in range(W):
+                lp = local_pos[y][x]
+                if lp is None or not sil[y][x]:
+                    continue
+                lx, ly, lz = lp
+                ang = math.atan2(ly, lx)
+                da = math.atan2(math.sin(ang - center_ang), math.cos(ang - center_ang))
+                r = math.hypot(lx, ly)
+                if part[y][x] == "top" and r >= R - 3.2 and abs(da) <= half_w_ang * 1.40:
+                    if abs(da) <= half_w_ang and r >= R - 2.2:
+                        paint_px(x, y, deep_col if r >= R - 1.3 else "C6", mark_dmg=True)
+                    elif abs(da) <= half_w_ang * 1.25 and R - 3.2 <= r < R - 2.0:
+                        paint_px(x, y, "C0", mark_dmg=True)
+                    elif abs(da) <= half_w_ang * 1.40 and r >= R - 2.8:
+                        paint_px(x, y, "C1", mark_dmg=True)
+                elif part[y][x] == "side" and abs(da) <= half_w_ang * 1.35 and lz >= HALF_H - side_drop - 1.4:
+                    taper = 1.0 - (abs(da) / max(1e-4, half_w_ang))
+                    if abs(da) <= half_w_ang and lz >= HALF_H - side_drop * max(0.35, taper):
+                        paint_px(x, y, deep_col if lz > HALF_H - 2.0 else "C6", mark_dmg=True)
+                    elif abs(da) > half_w_ang and lz >= HALF_H - side_drop * 0.75:
+                        paint_px(x, y, "C1")
 
     if variant_id == "v01":
-        # Cohesive diagonal top wear scuff cluster
-        paint_cluster(
-            [
-                (26, 10), (27, 10), (28, 10),
-                (25, 11), (26, 11), (27, 11), (28, 11), (29, 11),
-                (26, 12), (27, 12), (28, 12),
-            ],
-            "C3",
-        )
-        paint_cluster([(26, 11), (27, 11), (27, 12)], "P1")
-        paint_cluster([(28, 12), (29, 12)], "C4")
-
-        # Gentle secondary front-left chalky scuff
-        paint_cluster([(12, 13), (13, 13), (14, 13), (13, 14), (14, 14)], "C3")
-        paint_px(13, 13, "C4")
-
-        # Sunlit high spot on top-left
-        paint_cluster([(15, 8), (16, 8), (14, 9), (15, 9), (16, 9), (17, 9), (15, 10)], "C1")
-        paint_cluster([(15, 9), (16, 9)], "C0")
-
-        # Back-left subtle nibble inner bevel
-        paint_cluster([(11, 6), (12, 5), (13, 5)], "C5", mark_damage=True)
-        paint_px(13, 6, "C1")
-
-        # Sculpted angular front-right rim chip cutting naturally across the lip
-        paint_cluster([(32, 18), (33, 18), (34, 18)], "C5", mark_damage=True)
-        paint_cluster([(33, 18), (34, 19), (33, 19)], "C7", mark_damage=True)
-        paint_cluster([(35, 18), (34, 19), (35, 19)], "C6", mark_damage=True)
-        # Angled lower wall shadow trailing asymmetrically from the chipped corner
-        paint_cluster([(33, 20), (34, 20)], "C5", mark_damage=True)
-        paint_px(34, 21, "C6", mark_damage=True)
-        # Crisp exposed white aragonite fracture bevel framing the upper/left break
-        paint_cluster([(32, 17), (33, 17), (34, 17)], "C0", mark_damage=True)
-        paint_cluster([(31, 18), (35, 17)], "C1", mark_damage=True)
-        paint_px(32, 19, "C2")  # crisp lower-left lip step
-        paint_px(35, 20, "C3")  # angled facet catching side bounce
-
-        # 5 porous aragonite pits on top face
-        paint_pit(10, 11, deep=False, on_top=True)
-        paint_pit(19, 14, deep=True, on_top=True)
-        paint_pit(22, 7, deep=False, on_top=True)
-        paint_pit(31, 13, deep=False, on_top=True)
-        paint_pit(17, 17, deep=False, on_top=True)
-
-        # Subtle horizontal hand-cast mold striations & 3 wall pores
-        paint_cluster([(12, 25), (13, 25), (14, 25)], "C2")
-        paint_cluster([(21, 27), (22, 27), (23, 27), (24, 27)], "C4")
-        paint_cluster([(29, 28), (30, 28), (31, 28)], "C6")
-        paint_pit(15, 24, deep=False, on_top=False)
-        paint_pit(26, 29, deep=True, on_top=False)
-        paint_pit(37, 25, deep=False, on_top=False)
-
-        # Faint mineral stain near lower front-center
-        paint_cluster([(19, 31), (20, 31), (21, 31), (20, 32)], "P1")
-        paint_cluster([(11, 29), (12, 30), (13, 30)], "P2")
+        paint_top_spot(4.5, -1.5, 3.3, "C3")
+        paint_top_spot(3.8, -1.2, 1.8, "P1")
+        paint_top_spot(5.8, -0.5, 1.4, "C4")
+        paint_top_spot(-8.5, 1.5, 2.2, "C3")
+        paint_top_spot(-7.8, -4.8, 2.5, "C1")
+        paint_top_spot(-7.8, -4.8, 1.1, "C0")
+        paint_rim_chip(center_ang=1.02, half_w_ang=0.14, side_drop=3.8, deep_col="C7")
+        paint_rim_chip(center_ang=-2.35, half_w_ang=0.11, side_drop=1.5, deep_col="C5")
+        for plx, ply, deep in [(-11.5, 0.5, False), (-3.5, 3.2, True), (-1.5, -7.2, False), (8.2, 2.2, False), (-5.5, 8.2, False)]:
+            paint_pit_local((plx, ply, HALF_H), deep=deep, on_top=True)
+        for ang, lz, deep in [(2.05, 0.5, False), (1.35, -3.2, True), (0.65, 1.2, False)]:
+            paint_pit_local((R * math.cos(ang), R * math.sin(ang), lz), deep=deep, on_top=False)
 
     elif variant_id == "v02":
-        # Sculpted angular front-left rim chip bitten cleanly across the beveled lip
-        # Upper crescent bite into top face lip
-        paint_cluster([(13, 18), (14, 18), (15, 18)], "C6", mark_damage=True)
-        paint_cluster([(12, 18), (16, 18)], "C5", mark_damage=True)
-        # Angled wedge cavity descending through front bevel into wall
-        paint_cluster([(13, 19), (14, 19), (15, 19)], "C7", mark_damage=True)
-        paint_cluster([(14, 20), (15, 20)], "C6", mark_damage=True)
-        paint_px(14, 21, "C6", mark_damage=True)
-        paint_px(13, 20, "C5", mark_damage=True)
-        # Bright exposed fracture plane framing the chip asymmetrically
-        paint_cluster([(13, 17), (14, 17), (15, 17)], "C0", mark_damage=True)
-        paint_cluster([(12, 17), (16, 17), (16, 19)], "C1", mark_damage=True)
-        paint_px(12, 19, "C2")
-        paint_px(15, 21, "C2")  # clean exposed corner below chip
+        paint_rim_chip(center_ang=2.08, half_w_ang=0.16, side_drop=4.6, deep_col="C7")
+        for y in range(H):
+            for x in range(W):
+                lp = local_pos[y][x]
+                if lp is None or part[y][x] != "side":
+                    continue
+                lx, ly, lz = lp
+                ang = math.atan2(ly, lx)
+                if 0.34 <= ang <= 0.78 and lz < -HALF_H + 4.0:
+                    if lz < -HALF_H + 2.8 and 0.40 <= ang <= 0.72:
+                        paint_px(x, y, "C8", mark_dmg=True)
+                    else:
+                        paint_px(x, y, "C2")
+        crack_local = [(3.0, -7.5, HALF_H), (5.5, -5.0, HALF_H), (7.8, -2.5, HALF_H), (10.2, 0.5, HALF_H), (11.5, 3.8, HALF_H)]
+        crack_pts_2d = [tuple(int(round(v)) for v in project_local(p, cam_right, cam_up)) for p in crack_local]
+        crack_pixels: List[Tuple[int, int]] = []
+        for a_pt, b_pt in zip(crack_pts_2d, crack_pts_2d[1:]):
+            for px_, py_ in bresenham(a_pt[0], a_pt[1], b_pt[0], b_pt[1]):
+                if not crack_pixels or crack_pixels[-1] != (px_, py_):
+                    crack_pixels.append((px_, py_))
+        for px_, py_ in crack_pixels:
+            if 0 <= py_ + 1 < H and part[py_ + 1][px_] == "top":
+                paint_px(px_, py_ + 1, "C1")
+        for i, (px_, py_) in enumerate(crack_pixels):
+            if 0 <= px_ < W and 0 <= py_ < H and part[py_][px_] == "top":
+                paint_px(px_, py_, "C7" if 2 <= i <= len(crack_pixels) - 3 else "C6", mark_dmg=True)
+        paint_top_spot(-9.0, -3.5, 2.3, "C1")
+        paint_top_spot(-9.0, -3.5, 1.0, "C0")
+        paint_top_spot(0.5, -0.5, 2.5, "C3")
+        paint_top_spot(0.8, 0.2, 1.3, "P1")
+        for plx, ply, deep in [(-6.5, 1.0, True), (-2.0, -5.0, False), (-12.5, 2.0, False), (3.5, 6.2, False), (12.8, -2.5, False)]:
+            paint_pit_local((plx, ply, HALF_H), deep=deep, on_top=True)
+        for ang, lz, deep in [(1.62, -0.8, False), (1.08, -2.8, True), (2.52, 0.4, False)]:
+            paint_pit_local((R * math.cos(ang), R * math.sin(ang), lz), deep=deep, on_top=False)
 
-        # Bottom-right edge notch inner bevel and smooth step shadow
-        paint_cluster([(34, 31), (35, 31), (35, 30), (36, 30)], "C8", mark_damage=True)
-        paint_cluster([(33, 32), (34, 32)], "C7", mark_damage=True)
-        paint_cluster([(33, 31), (34, 30), (37, 29)], "C2")
-        paint_cluster([(34, 29), (35, 29)], "C6")
-        paint_px(36, 29, "C5")
+    else:
+        paint_top_spot(-3.5, -0.5, 4.6, "C3")
+        paint_top_spot(-3.5, -0.5, 2.6, "C4")
+        paint_top_spot(-3.5, 0.0, 1.3, "P1")
+        for x_off, y_off in [(-0.2, 2.4), (-1.4, 3.0), (-2.8, 3.3), (0.6, 1.2)]:
+            sx, sy = project_local((x_off, y_off, HALF_H), cam_right, cam_up)
+            ix, iy = int(round(sx)), int(round(sy))
+            if 0 <= ix < W and 0 <= iy < H and part[iy][ix] == "top":
+                paint_px(ix, iy, "C1")
+        paint_top_spot(7.5, -3.0, 2.8, "C4")
+        paint_top_spot(7.5, -2.8, 1.3, "P1")
+        paint_top_spot(-10.5, -4.0, 1.4, "C0")
+        for plx, ply, deep in [
+            (-11.8, 1.2, False), (-8.0, -6.8, True), (-1.0, -7.0, False),
+            (3.2, 0.5, True), (9.8, 2.2, False), (11.2, -5.0, False),
+            (-9.0, 6.2, False), (2.2, 7.5, True), (6.5, 7.8, False),
+        ]:
+            paint_pit_local((plx, ply, HALF_H), deep=deep, on_top=True)
+        for base_ang, dark_c, hi_c in [(1.98, "C5", "C2"), (1.18, "C6", "C4")]:
+            for step in range(9):
+                lz = HALF_H - 2.4 - step * 1.15
+                ang = base_ang + 0.045 * math.sin(step * 1.15)
+                sx, sy = project_local((R * math.cos(ang), R * math.sin(ang), lz), cam_right, cam_up)
+                ix, iy = int(round(sx)), int(round(sy))
+                if 0 <= ix < W and 0 <= iy < H and part[iy][ix] == "side":
+                    paint_px(ix, iy, dark_c if step not in (0, 8) else "C4")
+                    if step in (2, 3, 4, 5) and 0 <= ix + 1 < W and part[iy][ix + 1] == "side":
+                        paint_px(ix + 1, iy, hi_c)
+        for ang, lz, deep in [(2.42, 1.2, False), (2.15, -2.5, True), (1.62, -1.8, False), (1.35, -4.0, True), (0.85, -1.2, False)]:
+            paint_pit_local((R * math.cos(ang), R * math.sin(ang), lz), deep=deep, on_top=False)
 
-        # Curved hairline fracture across right-center top face
-        crack = [
-            (27, 7),
-            (28, 8), (29, 8),
-            (30, 9),
-            (31, 10),
-            (32, 11), (33, 11),
-            (34, 12),
-            (34, 13),
-            (35, 14),
-        ]
-        for cx_, cy_ in crack:
-            paint_px(cx_, cy_ + 1, "C1", mark_damage=False)
-        for i, (cx_, cy_) in enumerate(crack):
-            paint_px(cx_, cy_, "C7" if 2 <= i <= 7 else "C6", mark_damage=True)
-        paint_px(30, 10, "C5", mark_damage=True)
-        paint_px(29, 11, "C4", mark_damage=False)
-
-        # Sunlit top-left shoulder highlight
-        paint_cluster([(12, 9), (13, 9), (14, 9), (13, 10), (14, 10), (15, 10)], "C1")
-        paint_cluster([(13, 9), (14, 9)], "C0")
-
-        # Subtle worn calcified scuff near crack and chip
-        paint_cluster([(22, 11), (23, 11), (24, 11), (23, 12), (24, 12), (25, 12)], "C3")
-        paint_cluster([(23, 12), (24, 12)], "P1")
-        paint_cluster([(19, 16), (20, 16), (21, 16), (20, 17)], "C3")
-
-        # 5 aragonite pores
-        paint_pit(16, 12, deep=True, on_top=True)
-        paint_pit(21, 8, deep=False, on_top=True)
-        paint_pit(9, 13, deep=False, on_top=True)
-        paint_pit(27, 15, deep=False, on_top=True)
-        paint_pit(37, 10, deep=False, on_top=True)
-
-        # Noticeable worn horizontal side band mid-height
-        for x in range(8, 39):
-            yf = top_front.get(x)
-            yb = bot_front.get(x)
-            if yf is None or yb is None:
-                continue
-            by = yf + int(round((yb - yf) * 0.48))
-            nx = (x - CX) / RX
-            if nx < -0.15:
-                band_c = "C3" if x % 3 != 0 else "C2"
-            elif nx < 0.25:
-                band_c = "C4" if x % 4 != 0 else "P1"
-            elif nx < 0.62:
-                band_c = "C5"
-            else:
-                band_c = "C6"
-            paint_px(x, by, band_c)
-            if (x // 3) % 2 == 0:
-                paint_px(x, by + 1, "C4" if nx < 0.1 else ("C5" if nx < 0.55 else "C6"))
-
-        # Side pores + lower patina around notch
-        paint_pit(22, 26, deep=False, on_top=False)
-        paint_pit(30, 27, deep=True, on_top=False)
-        paint_pit(9, 25, deep=False, on_top=False)
-        paint_cluster([(29, 31), (30, 31), (31, 31), (32, 30)], "P2")
-        paint_cluster([(17, 30), (18, 31), (19, 31)], "P1")
-
-    else:  # v03: heavily_eroded
-        # Depressed center-left abrasion hollow (cohesive soft patch + warm calcified stain)
-        hollow_outer = [
-            (16, 10), (17, 10), (18, 10), (19, 10), (20, 10),
-            (15, 11), (16, 11), (17, 11), (18, 11), (19, 11), (20, 11), (21, 11),
-            (15, 12), (16, 12), (17, 12), (18, 12), (19, 12), (20, 12), (21, 12),
-            (16, 13), (17, 13), (18, 13), (19, 13), (20, 13),
-        ]
-        paint_cluster(hollow_outer, "C3")
-        hollow_mid = [
-            (17, 11), (18, 11), (19, 11),
-            (16, 12), (17, 12), (18, 12), (19, 12),
-        ]
-        paint_cluster(hollow_mid, "C4")
-        paint_cluster([(17, 12), (18, 12)], "P1")
-        paint_cluster([(21, 12), (21, 13), (20, 14), (19, 14), (18, 14)], "C1")
-
-        # Secondary chalky worn scuff on right top face
-        paint_cluster([(29, 9), (30, 9), (31, 9), (30, 10), (31, 10), (32, 10), (31, 11)], "C4")
-        paint_cluster([(30, 10), (31, 10)], "P1")
-
-        # Subtle bright peak ridges spared from erosion
-        paint_cluster([(11, 9), (12, 9), (12, 10)], "C0")
-        paint_cluster([(24, 18), (25, 18)], "C0")
-
-        # Eroded front-center-left dip
-        paint_cluster([(19, 19), (20, 19), (20, 20)], "C5", mark_damage=True)
-        paint_cluster([(18, 19), (21, 19)], "C1")
-
-        # Eroded right rim nibble bevel
-        paint_cluster([(40, 14), (41, 14), (40, 15), (41, 15)], "C5", mark_damage=True)
-        paint_cluster([(39, 14), (40, 13)], "C3")
-
-        # Denser aragonite pitting (9 thoughtfully spaced pores)
-        paint_pit(10, 12, deep=False, on_top=True)
-        paint_pit(14, 7, deep=True, on_top=True)
-        paint_pit(23, 8, deep=False, on_top=True)
-        paint_pit(27, 12, deep=True, on_top=True)
-        paint_pit(34, 13, deep=False, on_top=True)
-        paint_pit(35, 9, deep=False, on_top=True)
-        paint_pit(13, 16, deep=False, on_top=True)
-        paint_pit(26, 16, deep=True, on_top=True)
-        paint_pit(31, 16, deep=False, on_top=True)
-
-        # Two organic weathered flow-erosion channels (meandering, soft contrast, tapered)
-        groove_left = [(16, 23), (16, 24), (15, 25), (15, 26), (16, 27), (16, 28)]
-        for i, (gx, gy) in enumerate(groove_left):
-            paint_px(gx, gy, "C4" if i in (0, 5) else "C5")
-            if i in (1, 2, 3):
-                paint_px(gx + 1, gy, "C2")
-        groove_right = [(29, 22), (29, 23), (30, 24), (30, 25), (29, 26), (29, 27)]
-        for i, (gx, gy) in enumerate(groove_right):
-            paint_px(gx, gy, "C5" if i in (0, 5) else "C6")
-            if i in (1, 2, 3):
-                paint_px(gx + 1, gy, "C4")
-
-        # Richer aged saltwater patina rising gently on lower skirt (still clearly grayish-white)
-        paint_cluster(
-            [
-                (11, 28), (12, 28), (13, 29), (14, 29), (15, 30),
-                (18, 30), (19, 30), (20, 31), (21, 31), (22, 31),
-                (24, 30), (25, 30), (26, 31), (27, 31),
-                (31, 29), (32, 29), (33, 29), (34, 29),
-            ],
-            "P2",
-        )
-        paint_cluster([(12, 27), (13, 27), (22, 29), (23, 29), (24, 29)], "P1")
-
-        # 6 side-wall pores / erosion pockets
-        paint_pit(8, 22, deep=False, on_top=False)
-        paint_pit(12, 25, deep=True, on_top=False)
-        paint_pit(21, 25, deep=False, on_top=False)
-        paint_pit(25, 28, deep=True, on_top=False)
-        paint_pit(34, 25, deep=False, on_top=False)
-        paint_pit(38, 23, deep=True, on_top=False)
-
-    # ------------------------------------------------------------------
-    # 5. Selective Colored Outline (sel-out): soft upper-left -> dark bottom-right
-    # ------------------------------------------------------------------
+    # Selective colored outline (sel-out)
     for y in range(H):
         for x in range(W):
-            if not is_edge_pixel(sil, x, y):
+            if not is_edge(x, y):
                 continue
-            nx = (x - CX) / RX
-            ny_all = (y - 19.0) / 16.0
-            score = 0.50 * nx + 0.70 * ny_all
-            if score < -0.56:
+            nx_s = (x - CX) / (R * 1.05)
+            ny_s = (y - CY) / (R * 1.05)
+            score = 0.50 * nx_s + 0.72 * ny_s
+            if score < -0.54:
                 oc = "C6"
-            elif score < -0.08:
+            elif score < -0.06:
                 oc = "C7"
             elif score < 0.42:
                 oc = "C8"
             else:
                 oc = "C9"
-            if y >= bot_front.get(x, 0) and nx > -0.62:
-                oc = "C9" if nx > -0.18 else "C8"
-            if nx <= -0.82 and -0.45 <= ny_all <= 0.35:
-                oc = "C6" if ny_all < 0.05 else "C7"
+            if nx_s <= -0.80 and -0.45 <= ny_s <= 0.40:
+                oc = "C6" if ny_s < 0.05 else "C7"
             grid[y][x] = oc
 
     albedo = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    px_a = albedo.load()
+    pa = albedo.load()
+    mount_mask = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    pm = mount_mask.load()
+    mount_count = 0
+
     for y in range(H):
         for x in range(W):
             k = grid[y][x]
             if k is not None:
-                px_a[x, y] = COL[k]
+                pa[x, y] = COL[k]
+            if (
+                part[y][x] == "top"
+                and not is_edge(x, y)
+                and local_pos[y][x] is not None
+                and math.hypot(local_pos[y][x][0], local_pos[y][x][1]) <= SAFE_R
+                and (x, y) not in damage_mask
+            ):
+                if not any(
+                    ((x + dx, y + dy) in damage_mask and variant_id != "v03")
+                    or not (0 <= x + dx < W and 0 <= y + dy < H)
+                    or part[y + dy][x + dx] != "top"
+                    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
+                ):
+                    pm[x, y] = (255, 255, 255, 255)
+                    mount_count += 1
 
-    # Dual-layer UV emission mask (all-transparent for bare aragonite)
     emission = Image.new("RGBA", (W, H), (0, 0, 0, 0))
 
-    # Per-variant mountable surface mask (intact bevel-inset top pixels)
-    mount_mask = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    px_m = mount_mask.load()
-    mount_count = 0
-    for y in range(H):
-        for x in range(W):
-            if not sil[y][x] or not top_zone[y][x]:
-                continue
-            if is_edge_pixel(sil, x, y):
-                continue
-            if top_dist(x, y, CX, CY_TOP, SAFE_RX, SAFE_RY) > 1.0:
-                continue
-            if (x, y) in damage_mask:
-                continue
-            if any(
-                (not in_bounds(x + dx, y + dy))
-                or (not sil[y + dy][x + dx])
-                or (not top_zone[y + dy][x + dx])
-                or ((x + dx, y + dy) in damage_mask and variant_id != "v03")
-                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
-            ):
-                continue
-            px_m[x, y] = (255, 255, 255, 255)
-            mount_count += 1
+    xs = [x for y in range(H) for x in range(W) if sil[y][x]]
+    ys = [y for y in range(H) for x in range(W) if sil[y][x]]
+    c0_px = sum(1 for y in range(H) for x in range(W) if grid[y][x] == "C0")
+    opaque_px = sum(1 for y in range(H) for x in range(W) if sil[y][x])
+    bot_ys = [y for y in range(H) for x in range(W) if sil[y][x]]
+    max_y = max(bot_ys)
+    bottom_xs = [x for x in range(W) if sil[max_y][x]]
 
-    c0_count = sum(1 for y in range(H) for x in range(W) if grid[y][x] == "C0")
-    total_opaque = sum(1 for y in range(H) for x in range(W) if grid[y][x] is not None)
-    xs = [x for y in range(H) for x in range(W) if grid[y][x] is not None]
-    ys = [y for y in range(H) for x in range(W) if grid[y][x] is not None]
     stats = {
-        "opaque_px": total_opaque,
-        "c0_px": c0_count,
-        "mount_px": mount_count,
         "bbox_x": min(xs),
         "bbox_y": min(ys),
         "bbox_w": max(xs) - min(xs) + 1,
         "bbox_h": max(ys) - min(ys) + 1,
+        "opaque_px": opaque_px,
+        "c0_px": c0_px,
+        "mount_px": mount_count,
+        "bottom_edge_px": [round(sum(bottom_xs) / len(bottom_xs), 2), float(max_y)],
     }
     return albedo, emission, mount_mask, stats
 
 
 def simulate_actinic(albedo: Image.Image, emission: Image.Image, reflectance: float = 0.55) -> Image.Image:
-    """Apply ASSET_SPEC.md Daylight->Actinic/UV 420nm compositing formula at uv_factor=1.0."""
     out = Image.new("RGBA", albedo.size, (0, 0, 0, 0))
-    pa = albedo.load()
-    pe = emission.load()
-    po = out.load()
+    pa, pe, po = albedo.load(), emission.load(), out.load()
     tint = (0.22, 0.42, 0.92)
     for y in range(albedo.height):
         for x in range(albedo.width):
@@ -678,39 +567,12 @@ def simulate_actinic(albedo: Image.Image, emission: Image.Image, reflectance: fl
                 continue
             er, eg, eb, ea = pe[x, y]
             ef = (ea / 255.0) * 1.25
-            nr = int(clamp(r * tint[0] * reflectance + er * ef, 0, 255))
-            ng = int(clamp(g * tint[1] * reflectance + eg * ef, 0, 255))
-            nb = int(clamp(b * tint[2] * reflectance + eb * ef, 0, 255))
-            po[x, y] = (nr, ng, nb, 255)
-    return out
-
-
-def composite_mount_overlay(albedo: Image.Image, mount_mask: Image.Image, zoom: int) -> Image.Image:
-    """Render zoomed sprite with emerald tint over mount_mask and pivot crosshairs."""
-    base = albedo.resize((W * zoom, H * zoom), Image.Resampling.NEAREST).convert("RGBA")
-    overlay = Image.new("RGBA", base.size, (0, 0, 0, 0))
-    od = ImageDraw.Draw(overlay)
-    pm = mount_mask.load()
-    for y in range(H):
-        for x in range(W):
-            if pm[x, y][3] == 255:
-                od.rectangle(
-                    [x * zoom, y * zoom, (x + 1) * zoom - 1, (y + 1) * zoom - 1],
-                    fill=(46, 224, 152, 92),
-                )
-    out = Image.alpha_composite(base, overlay)
-    d = ImageDraw.Draw(out)
-
-    # Cyan crosshair for base_center_px (2.5D snap / Y-sort pivot)
-    bx, by = int(round((BASE_CENTER_PX[0] + 0.5) * zoom)), int(round((BASE_CENTER_PX[1] + 0.5) * zoom))
-    d.line([(bx - 14, by), (bx + 14, by)], fill=(64, 210, 255, 235), width=2)
-    d.line([(bx, by - 14), (bx, by + 14)], fill=(64, 210, 255, 235), width=2)
-    d.ellipse([bx - 4, by - 4, bx + 4, by + 4], outline=(255, 255, 255, 255), width=1)
-
-    # Amber diamond tick for bottom_edge_px (shelf contact line)
-    ex, ey = int(round((BOTTOM_EDGE_PX[0] + 0.5) * zoom)), int(round((BOTTOM_EDGE_PX[1] + 0.5) * zoom))
-    d.line([(ex - 16, ey), (ex + 16, ey)], fill=(255, 196, 64, 240), width=2)
-    d.polygon([(ex, ey - 5), (ex + 5, ey), (ex, ey + 5), (ex - 5, ey)], fill=(255, 196, 64, 255))
+            po[x, y] = (
+                int(clamp(r * tint[0] * reflectance + er * ef, 0, 255)),
+                int(clamp(g * tint[1] * reflectance + eg * ef, 0, 255)),
+                int(clamp(b * tint[2] * reflectance + eb * ef, 0, 255)),
+                255,
+            )
     return out
 
 
@@ -725,11 +587,61 @@ def load_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
     return ImageFont.load_default()  # type: ignore[return-value]
 
 
-def build_preview_sheet(
-    variants: Sequence[Tuple[str, str, Image.Image, Image.Image, Image.Image, Dict[str, int]]]
+def composite_mount_overlay(
+    albedo: Image.Image,
+    mount_mask: Image.Image,
+    base_pt: Tuple[float, float],
+    top_pt: Tuple[float, float],
+    z_tip: Tuple[float, float],
+    zoom: int,
 ) -> Image.Image:
-    zoom = 8  # Exact 8x nearest-neighbor magnification
-    cw, ch = W * zoom, H * zoom  # 384 x 320
+    base = albedo.resize((W * zoom, H * zoom), Image.Resampling.NEAREST).convert("RGBA")
+    overlay = Image.new("RGBA", base.size, (0, 0, 0, 0))
+    od = ImageDraw.Draw(overlay)
+    pm = mount_mask.load()
+    for y in range(H):
+        for x in range(W):
+            if pm[x, y][3] == 255:
+                od.rectangle([x * zoom, y * zoom, (x + 1) * zoom - 1, (y + 1) * zoom - 1], fill=(46, 224, 152, 92))
+    out = Image.alpha_composite(base, overlay)
+    d = ImageDraw.Draw(out)
+
+    bpx, bpy = (base_pt[0] + 0.5) * zoom, (base_pt[1] + 0.5) * zoom
+    tpx, tpy = (top_pt[0] + 0.5) * zoom, (top_pt[1] + 0.5) * zoom
+    zpx, zpy = (z_tip[0] + 0.5) * zoom, (z_tip[1] + 0.5) * zoom
+
+    for dy in range(0, int(H * zoom * 0.45), 10):
+        d.line([(bpx, bpy - dy), (bpx, bpy - dy - 5)], fill=(190, 200, 212, 128), width=1)
+    d.line([(bpx, bpy), (tpx, tpy)], fill=(255, 196, 64, 185), width=2)
+    d.line([(tpx, tpy), (zpx, zpy)], fill=(255, 196, 64, 245), width=3)
+    ang = math.atan2(zpy - tpy, zpx - tpx)
+    ah = 11
+    d.polygon(
+        [
+            (zpx, zpy),
+            (zpx - ah * math.cos(ang - 0.55), zpy - ah * math.sin(ang - 0.55)),
+            (zpx - ah * math.cos(ang + 0.55), zpy - ah * math.sin(ang + 0.55)),
+        ],
+        fill=(255, 196, 64, 255),
+    )
+    d.line([(bpx - 13, bpy), (bpx + 13, bpy)], fill=(64, 210, 255, 240), width=2)
+    d.line([(bpx, bpy - 13), (bpx, bpy + 13)], fill=(64, 210, 255, 240), width=2)
+    d.ellipse([bpx - 4, bpy - 4, bpx + 4, bpy + 4], outline=(255, 255, 255, 255), width=1)
+    d.ellipse([tpx - 4, tpy - 4, tpx + 4, tpy + 4], fill=(255, 196, 64, 255), outline=(20, 24, 28, 255), width=1)
+    return out
+
+
+def build_preview_sheet(
+    variants: Sequence[Tuple[str, str, Image.Image, Image.Image, Image.Image, Dict]],
+    base_pt: Tuple[float, float],
+    top_pt: Tuple[float, float],
+    z_tip: Tuple[float, float],
+    fwd_total_deg: float,
+    screen_left_deg: float,
+    top_aspect: float,
+) -> Image.Image:
+    zoom = 8
+    cw, ch = W * zoom, H * zoom  # 384 x 384
     pad_x = 24
     pad_y = 18
     row_label_h = 28
@@ -744,22 +656,21 @@ def build_preview_sheet(
     sheet = Image.new("RGBA", (total_w, total_h), (11, 16, 22, 255))
     draw = ImageDraw.Draw(sheet)
 
-    f_title = load_font(22, bold=True)
-    f_sub = load_font(13, bold=False)
+    f_title = load_font(21, bold=True)
+    f_sub = load_font(12, bold=False)
     f_row = load_font(16, bold=True)
     f_small = load_font(13, bold=False)
     f_tiny = load_font(11, bold=True)
 
-    # Header (sized cleanly to fit within 1240 px width with generous margins)
     draw.text(
         (pad_x, 18),
-        "coral_tank | frag_disc_5cm — Pixel-Art Review Sheet (8x Nearest-Neighbor)",
+        "coral_tank | frag_disc_5cm (r2 — LATEST, Option B) — 8x Review Sheet",
         font=f_title,
         fill=(230, 236, 242, 255),
     )
     draw.text(
         (pad_x, 52),
-        "5.0 cm dia x 2.0 cm thick weathered aragonite/ceramic | 8 px/cm | 2.5D aspect 0.45 (~26.7 deg) | 48x40 px | External mount_mask",
+        f"5.0x2.0 cm @ 8 px/cm | World tilt 15°L, 30°F in 26.74° tank cam (fwd {fwd_total_deg}°, screen left {screen_left_deg}°, aspect {top_aspect}) | 48x48 px",
         font=f_sub,
         fill=(146, 164, 182, 255),
     )
@@ -769,32 +680,26 @@ def build_preview_sheet(
         ("1. DAYLIGHT ON DARK REEF WATER (#0E1E2E)", (14, 30, 46, 255), (188, 214, 236, 255), "day"),
         ("2. DAYLIGHT ON LIGHT ARAGONITE SAND (#CBBFA0)", (203, 191, 160, 255), (218, 206, 180, 255), "day"),
         ("3. ACTINIC / UV 420nm SIMULATION (has_emission: false, reflectance: 0.55)", (8, 12, 28, 255), (132, 168, 255, 255), "uv"),
-        ("4. MOUNTABLE SURFACE OVERLAY (emerald=mount_mask | cyan=base_center_px | amber=bottom_edge_px)", (22, 30, 38, 255), (104, 224, 172, 255), "mount"),
+        ("4. MOUNTABLE SURFACE OVERLAY (emerald=mount_mask | cyan=base_center | amber=tilted Z-axis)", (22, 30, 38, 255), (104, 224, 172, 255), "mount"),
     ]
 
     for r_idx, (r_title, bg_rgba, title_col, mode) in enumerate(row_defs):
         ry = header_h + r_idx * (row_label_h + ch + pad_y)
         draw.text((pad_x, ry + 4), r_title, font=f_row, fill=title_col)
         y_box = ry + row_label_h
-
         for c_idx, (vid, vlabel, alb, emi, mnt, st) in enumerate(variants):
             bx = pad_x + c_idx * (cw + col_gap)
             border_c = (72, 92, 118, 255) if mode == "uv" else (52, 66, 80, 255)
             draw.rectangle([bx, y_box, bx + cw - 1, y_box + ch - 1], fill=bg_rgba, outline=border_c, width=2)
-
             if mode == "day":
                 spr = alb.resize((cw, ch), Image.Resampling.NEAREST)
             elif mode == "uv":
-                uv_img = simulate_actinic(alb, emi, reflectance=0.55)
-                spr = uv_img.resize((cw, ch), Image.Resampling.NEAREST)
+                spr = simulate_actinic(alb, emi, 0.55).resize((cw, ch), Image.Resampling.NEAREST)
             else:
-                spr = composite_mount_overlay(alb, mnt, zoom)
-
+                spr = composite_mount_overlay(alb, mnt, base_pt, top_pt, z_tip, zoom)
             sheet.alpha_composite(spr, (bx, y_box))
 
-            tag = f"{vid}  ({vlabel})"
-            if mode == "mount":
-                tag = f"{vid}  mount_px={st['mount_px']}"
+            tag = f"{vid}  ({vlabel})" if mode != "mount" else f"{vid}  mount_px={st['mount_px']}"
             badge_bg = (8, 12, 18, 190) if not (mode == "day" and r_idx == 1) else (44, 38, 28, 195)
             tw = draw.textlength(tag, font=f_small)
             draw.rectangle([bx + 8, y_box + 8, bx + 20 + int(tw), y_box + 30], fill=badge_bg)
@@ -806,22 +711,21 @@ def build_preview_sheet(
                 draw.rectangle([bx + cw - int(dtw) - 18, y_box + ch - 26, bx + cw - 8, y_box + ch - 8], fill=(8, 12, 18, 190))
                 draw.text((bx + cw - int(dtw) - 13, y_box + ch - 23), dim_tag, font=f_tiny, fill=(180, 198, 214, 255))
 
-    # Footer: 1x native strip + physical scale bar + spacious 12-color palette swatches
     fy = header_h + rows * (row_label_h + ch + pad_y)
     draw.line([(pad_x, fy), (total_w - pad_x, fy)], fill=(40, 52, 66, 255), width=2)
-    draw.text((pad_x, fy + 14), "5. NATIVE 1x SPRITES & PHYSICAL SCALE (8 px/cm)", font=f_row, fill=(224, 232, 240, 255))
+    draw.text((pad_x, fy + 14), "5. NATIVE 1x SPRITES & PHYSICAL SCALE (8 px/cm) — r2 LATEST", font=f_row, fill=(224, 232, 240, 255))
 
     sx1, sy1 = pad_x, fy + 48
-    box1_w, box1_h = 200, 68
+    box1_w, box1_h = 200, 72
     draw.rectangle([sx1, sy1, sx1 + box1_w, sy1 + box1_h], fill=(14, 30, 46, 255), outline=(52, 66, 80, 255), width=1)
     for i, (_vid, _vl, alb, _e, _m, _s) in enumerate(variants):
-        sheet.alpha_composite(alb, (sx1 + 14 + i * 60, sy1 + 14))
+        sheet.alpha_composite(alb, (sx1 + 14 + i * 60, sy1 + 12))
     draw.text((sx1, sy1 + box1_h + 8), "1x dark reef water", font=f_small, fill=(146, 164, 182, 255))
 
     sx2 = sx1 + box1_w + 18
     draw.rectangle([sx2, sy1, sx2 + box1_w, sy1 + box1_h], fill=(203, 191, 160, 255), outline=(52, 66, 80, 255), width=1)
     for i, (_vid, _vl, alb, _e, _m, _s) in enumerate(variants):
-        sheet.alpha_composite(alb, (sx2 + 14 + i * 60, sy1 + 14))
+        sheet.alpha_composite(alb, (sx2 + 14 + i * 60, sy1 + 12))
     draw.text((sx2, sy1 + box1_h + 8), "1x aragonite sand", font=f_small, fill=(146, 164, 182, 255))
 
     rx = sx2 + box1_w + 34
@@ -830,14 +734,13 @@ def build_preview_sheet(
     draw.rectangle([rx, by1, rx + 39, by1 + 6], fill=(230, 236, 242, 255))
     for cm in range(1, 5):
         draw.line([(rx + cm * 8, by1), (rx + cm * 8, by1 + 6)], fill=(18, 28, 38, 255), width=1)
-    draw.text((rx + 48, by1 - 4), "5.0 cm = 40 px (diameter)", font=f_small, fill=(180, 196, 212, 255))
+    draw.text((rx + 48, by1 - 4), "5.0 cm = 40 px (true diameter)", font=f_small, fill=(180, 196, 212, 255))
     by2 = sy1 + 44
     draw.rectangle([rx, by2, rx + 15, by2 + 6], fill=(120, 206, 240, 255))
     draw.line([(rx + 8, by2), (rx + 8, by2 + 6)], fill=(18, 28, 38, 255), width=1)
-    draw.text((rx + 48, by2 - 4), "2.0 cm = 16 px (14 px foreshortened wall)", font=f_small, fill=(180, 196, 212, 255))
-    draw.text((rx, sy1 + 66), "No baked floor cast shadow. Strict binary alpha (0 | 255).", font=f_small, fill=(130, 152, 174, 255))
+    draw.text((rx + 48, by2 - 4), "2.0 cm = 16 px (true thickness)", font=f_small, fill=(180, 196, 212, 255))
+    draw.text((rx, sy1 + 66), "Rule: all tests run against latest_version (r2). r1 archived.", font=f_small, fill=(130, 152, 174, 255))
 
-    # Palette swatches row with clean vertical separation below 1x labels
     py_sw = fy + 174
     draw.text((pad_x, py_sw - 20), "12-COLOR WEATHERED ARAGONITE / CERAMIC PALETTE:", font=f_tiny, fill=(166, 184, 202, 255))
     sw_w = (total_w - pad_x * 2 - 11 * 6) // 12
@@ -852,63 +755,132 @@ def build_preview_sheet(
     return sheet
 
 
-def build_metadata(
-    variants: Sequence[Tuple[str, str, str, float, Dict[str, int]]]
-) -> Dict:
-    return {
-        "schema_version": "1.0",
+def round_vec(vals: Sequence[float], n: int = 4) -> List[float]:
+    return [round(v, n) for v in vals]
+
+
+def main() -> None:
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    cam_right, cam_up, cam_view = make_camera(CAMERA_ELEVATION_DEG)
+
+    base_pt = project_local((0.0, 0.0, -HALF_H), cam_right, cam_up)
+    top_pt = project_local((0.0, 0.0, HALF_H), cam_right, cam_up)
+    z_tip = project_local((0.0, 0.0, HALF_H + 8.0), cam_right, cam_up)
+    u_tip = project_local((R, 0.0, HALF_H), cam_right, cam_up)
+    v_tip = project_local((0.0, R, HALF_H), cam_right, cam_up)
+
+    u_axis_px = (u_tip[0] - top_pt[0], u_tip[1] - top_pt[1])
+    v_axis_px = (v_tip[0] - top_pt[0], v_tip[1] - top_pt[1])
+    z_dx, z_dy = top_pt[0] - base_pt[0], top_pt[1] - base_pt[1]
+    z_len = math.hypot(z_dx, z_dy) or 1.0
+    z_axis_screen_dir = [round(z_dx / z_len, 4), round(z_dy / z_len, 4)]
+
+    top_aspect = round(max(0.0, v_dot(DISC_N, cam_view)), 3)
+    fwd_total_deg = round(math.degrees(math.asin(clamp(v_dot(DISC_N, cam_view), -1.0, 1.0))), 2)
+    screen_left_deg = round(math.degrees(math.atan2(-v_dot(DISC_N, cam_right), max(1e-6, v_dot(DISC_N, cam_up)))), 2)
+    wall_foreshortening = round(math.sqrt(max(0.0, 1.0 - top_aspect * top_aspect)), 3)
+
+    specs = [
+        ("v01", "standard_weathered", "Front-right upper rim chip, subtle back-left wear, diagonal top abrasion scuff, 5 micro-pits, light lower patina.", 0.50),
+        ("v02", "chipped_cracked", "Distinct front-left rim chip, bottom-right base notch, curved right-center hairline crack, horizontal side wear band.", 0.30),
+        ("v03", "heavily_eroded", "Softened eroded bevel, concave center-left abrasion hollow, 9 top aragonite pores, meandering side erosion channels, richer skirt patina.", 0.20),
+    ]
+
+    rendered = []
+    meta_variants = []
+    for vid, vname, vdesc, weight in specs:
+        albedo, emission, mount_mask, st = render_variant(vid)
+        albedo.save(OUT_DIR / f"{ASSET_ID}_{vid}.png", optimize=False)
+        emission.save(OUT_DIR / f"{ASSET_ID}_{vid}_emission.png", optimize=False)
+        mount_mask.save(OUT_DIR / f"{ASSET_ID}_{vid}_mount_mask.png", optimize=False)
+        rendered.append((vid, vname, albedo, emission, mount_mask, st))
+        meta_variants.append((vid, vname, vdesc, weight, st))
+        print(
+            f"[{REV_ID}:{vid}] {vname}: bbox={st['bbox_w']}x{st['bbox_h']}@({st['bbox_x']},{st['bbox_y']}) "
+            f"opaque={st['opaque_px']}px c0={st['c0_px']}px ({100*st['c0_px']/st['opaque_px']:.2f}%) "
+            f"mount={st['mount_px']}px"
+        )
+
+    all_bot_y = max(s["bottom_edge_px"][1] for *_x, s in meta_variants)
+    bot_edge = [round(sum(s["bottom_edge_px"][0] for *_x, s in meta_variants) / len(meta_variants), 2), float(all_bot_y)]
+
+    # Canonical r2 metadata
+    meta_r2 = {
+        "schema_version": "1.1",
         "asset_id": ASSET_ID,
+        "version": REV_ID,
+        "status": "latest",
+        "created_at": "2026-12-20",
+        "revision_notes": "Option B: world Z-axis tilted 15 deg left (-X) and 30 deg forward (+Y), ray-cast through the standard 26.74 deg tank camera (48x48 px). Supersedes archived r1 for all testing.",
         "display_name": "Coral Frag Disc (5 cm, Weathered)",
         "display_name_zh": "幼年珊瑚培育圆饼基质（5cm 磨损灰白）",
         "category": "substrates",
         "material": "porous_aragonite_ceramic",
         "condition": "weathered_worn_grayish_white",
-        "description": "Circular ~5 cm diameter by ~2 cm thick weathered grayish-white aragonite/ceramic propagation disc for mounting juvenile coral frags. Ships with 3 distinct worn/chipped variants, dual-layer UV emission masks, and externally controllable mountable-surface metadata and pixel masks.",
+        "description": "Circular ~5 cm diameter by ~2 cm thick weathered grayish-white aragonite/ceramic propagation disc tilted 15 deg left and 30 deg forward in world space inside the 26.74 deg tank camera (Option B). Ships with 3 worn/chipped variants, dual-layer UV masks, and externally controllable mountable-surface affine projection + pixel masks.",
         "physical": {
             "diameter_cm": 5.0,
             "thickness_cm": 2.0,
             "shape": "cylinder_disc",
             "pixels_per_cm": PIXELS_PER_CM,
         },
+        "orientation_world": {
+            "tilt_left_deg": TILT_LEFT_DEG,
+            "tilt_forward_deg": TILT_FORWARD_DEG,
+            "normal_world": round_vec(DISC_N, 5),
+            "u_axis_world": round_vec(DISC_U, 5),
+            "v_axis_world": round_vec(DISC_V, 5),
+        },
         "projection": {
-            "style": "2.5d_front_elevated_aquarium",
-            "top_ellipse_aspect": TOP_ELLIPSE_ASPECT,
+            "style": "2.5d_front_elevated_aquarium_world_tilted",
+            "top_ellipse_aspect": top_aspect,
             "camera_elevation_deg": CAMERA_ELEVATION_DEG,
-            "wall_foreshortening": WALL_FORESHORTENING,
+            "effective_forward_pitch_deg": fwd_total_deg,
+            "screen_z_left_tilt_deg": screen_left_deg,
+            "wall_foreshortening": wall_foreshortening,
             "key_light_direction": "top_left",
             "baked_floor_shadow": False,
         },
         "sprite": {
             "canvas_px": [W, H],
-            "visible_bounds_px": {"x": 4, "y": 3, "w": 40, "h": 33},
+            "visible_bounds_px": {"x": 3, "y": 3, "w": 42, "h": 42},
             "resampling": "nearest",
             "alpha_mode": "binary_0_255",
         },
         "pivots": {
-            "base_center_px": BASE_CENTER_PX,
-            "bottom_edge_px": BOTTOM_EDGE_PX,
-            "notes": "Use base_center_px for 2.5D rack/grid snapping and Y-depth sorting. Use bottom_edge_px for visual contact alignment on flat shelves.",
+            "base_center_px": round_vec(base_pt, 2),
+            "top_center_px": round_vec(top_pt, 2),
+            "bottom_edge_px": bot_edge,
+            "z_axis_screen_dir": z_axis_screen_dir,
+            "notes": "Use base_center_px for 2.5D rack/rock snapping and Y-depth sorting. Use top_center_px for top-plane mounting origin and z_axis_screen_dir for normal-biased coral growth.",
         },
         "footprint": {
-            "type": "ellipse",
-            "cx_px": CX,
-            "cy_px": CY_BOT,
-            "rx_px": RX,
-            "ry_px": RY,
+            "type": "projected_cylinder_base",
+            "cx_px": round(base_pt[0], 2),
+            "cy_px": round(base_pt[1], 2),
+            "rx_px": R,
+            "ry_px": round(R * top_aspect, 2),
             "radius_cm": 2.5,
         },
         "mountable_surface": {
             "anchor_control": "external",
             "surface_plane": "top_ellipse",
-            "normal_world": [0.0, 0.0, 1.0],
-            "top_face_ellipse_px": {"cx": CX, "cy": CY_TOP, "rx": RX, "ry": RY},
-            "safe_mount_ellipse_px": {"cx": CX, "cy": CY_TOP, "rx": SAFE_RX, "ry": SAFE_RY},
-            "uv_mapping": {
-                "domain": "u^2 + v^2 <= 1.0 (normalized inside safe_mount_ellipse_px; u right, v down)",
-                "formula_px": "x = cx + u * rx; y = cy + v * ry",
-                "formula_cm": "x = cx + dx_cm * pixels_per_cm; y = cy + dy_cm * pixels_per_cm * top_ellipse_aspect",
+            "normal_world": round_vec(DISC_N, 5),
+            "top_face_projection_px": {
+                "center_px": round_vec(top_pt, 2),
+                "u_axis_px": round_vec(u_axis_px, 2),
+                "v_axis_px": round_vec(v_axis_px, 2),
+                "radius_px": R,
+                "safe_radius_px": SAFE_R,
+                "safe_scale": round(SAFE_R / R, 4),
+                "formula_px": "x = cx + u * u_axis_px[0] + v * v_axis_px[0]; y = cy + u * u_axis_px[1] + v * v_axis_px[1]",
             },
-            "suggested_default_px": [CX, CY_TOP],
+            "uv_mapping": {
+                "domain": "u^2 + v^2 <= 1.0 (disc local top plane; u right-up, v forward-down-right)",
+                "formula_px": "x = cx + u * u_axis_px[0] + v * v_axis_px[0]; y = cy + u * u_axis_px[1] + v * v_axis_px[1]",
+                "formula_cm": "u = dx_cm / 2.5; v = dy_cm / 2.5",
+            },
+            "suggested_default_px": round_vec(top_pt, 2),
             "mask_convention": "RGBA #FFFFFF (alpha=255) marks intact bevel-inset mountable pixels; alpha=0 marks excluded bevel, rim chip, hairline crack, side wall, or empty space.",
         },
         "uv_fluorescence": {
@@ -917,9 +889,7 @@ def build_metadata(
             "actinic_albedo_reflectance": 0.55,
             "notes": "Bare weathered aragonite/ceramic does not biofluoresce. Blank transparent *_emission.png masks are shipped so shaders bind albedo+emission uniformly without branching.",
         },
-        "palette": [
-            {"key": k, "hex": h, "role": role} for k, h, role in PALETTE_LIST
-        ],
+        "palette": [{"key": k, "hex": h, "role": role} for k, h, role in PALETTE_LIST],
         "variants": [
             {
                 "id": vid,
@@ -938,42 +908,51 @@ def build_metadata(
                     "h": st["bbox_h"],
                 },
             }
-            for vid, vname, vdesc, weight, st in variants
+            for vid, vname, vdesc, weight, st in meta_variants
         ],
         "preview_sheet": "preview_sheet.png",
         "generator": "tools/assets/build_frag_disc_5cm.py",
     }
+    (OUT_DIR / f"{ASSET_ID}.json").write_text(json.dumps(meta_r2, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
+    # Asset root manifest (tracks archived r1 + latest r2)
+    manifest = {
+        "schema_version": "1.1",
+        "asset_id": ASSET_ID,
+        "display_name": "Coral Frag Disc (5 cm, Weathered)",
+        "display_name_zh": "幼年珊瑚培育圆饼基质（5cm 磨损灰白）",
+        "category": "substrates",
+        "latest_version": REV_ID,
+        "latest_metadata": f"versions/{REV_ID}/{ASSET_ID}.json",
+        "testing_policy": "All tests MUST run against latest_version.",
+        "versions": [
+            {
+                "version": "r1",
+                "status": "archived",
+                "created_at": "2026-12-20",
+                "label": "Upright 2.5D baseline (0°L, 0°F world)",
+                "metadata": f"versions/r1/{ASSET_ID}.json",
+                "preview_sheet": "versions/r1/preview_sheet.png",
+                "canvas_px": [48, 40],
+                "orientation_world": {"tilt_left_deg": 0.0, "tilt_forward_deg": 0.0},
+            },
+            {
+                "version": REV_ID,
+                "status": "latest",
+                "created_at": "2026-12-20",
+                "label": "Option B — World Z tilted 15°L, 30°F (in 26.74° tank cam)",
+                "metadata": f"versions/{REV_ID}/{ASSET_ID}.json",
+                "preview_sheet": f"versions/{REV_ID}/preview_sheet.png",
+                "canvas_px": [W, H],
+                "orientation_world": {"tilt_left_deg": TILT_LEFT_DEG, "tilt_forward_deg": TILT_FORWARD_DEG},
+            },
+        ],
+    }
+    (ASSET_DIR / f"{ASSET_ID}.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
-def main() -> None:
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    specs = [
-        ("v01", "standard_weathered", "Front-right upper rim chip, small back-left nibble, soft diagonal top wear, 5 micro-pits, light lower patina.", 0.50),
-        ("v02", "chipped_cracked", "Distinct front-left rim chip, bottom-right edge notch, curved right-center hairline crack, horizontal side wear band.", 0.30),
-        ("v03", "heavily_eroded", "Softened eroded bevel, concave center-left abrasion patch, denser aragonite pitting, richer lower saltwater patina.", 0.20),
-    ]
-
-    rendered = []
-    meta_variants = []
-    for vid, vname, vdesc, weight in specs:
-        albedo, emission, mount_mask, st = paint_disc(vid)
-        albedo.save(OUT_DIR / f"{ASSET_ID}_{vid}.png", optimize=False)
-        emission.save(OUT_DIR / f"{ASSET_ID}_{vid}_emission.png", optimize=False)
-        mount_mask.save(OUT_DIR / f"{ASSET_ID}_{vid}_mount_mask.png", optimize=False)
-        rendered.append((vid, vname, albedo, emission, mount_mask, st))
-        meta_variants.append((vid, vname, vdesc, weight, st))
-        print(
-            f"[{vid}] {vname}: bbox={st['bbox_w']}x{st['bbox_h']}@({st['bbox_x']},{st['bbox_y']}) "
-            f"opaque={st['opaque_px']}px c0={st['c0_px']}px ({100*st['c0_px']/st['opaque_px']:.2f}%) "
-            f"mount={st['mount_px']}px"
-        )
-
-    meta = build_metadata(meta_variants)
-    (OUT_DIR / f"{ASSET_ID}.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-
-    sheet = build_preview_sheet(rendered)
+    sheet = build_preview_sheet(rendered, base_pt, top_pt, z_tip, fwd_total_deg, screen_left_deg, top_aspect)
     sheet.save(OUT_DIR / "preview_sheet.png", optimize=False)
-    print(f"Wrote {ASSET_ID} assets and preview_sheet.png ({sheet.width}x{sheet.height}) -> {OUT_DIR}")
+    print(f"Wrote {ASSET_ID} {REV_ID} (LATEST) + manifest + preview_sheet.png ({sheet.width}x{sheet.height}) -> {OUT_DIR}")
 
 
 if __name__ == "__main__":
