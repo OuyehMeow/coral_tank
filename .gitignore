@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Env / Local secrets
+.env
+.env.*
+*.local.*
+
+# JS / Build
+node_modules/
+dist/
+tmp/
+
+# Large raw working exports (small pixel-art sprites under assets/**/*.png are intentionally committed)
+*.psd
+*.psb
+*.aseprite-bak
+*.mp4
+*.mov
+*.zip
+*.tar.gz
+
+# Explicitly keep committed pixel-art assets
+!assets/**/*.png
